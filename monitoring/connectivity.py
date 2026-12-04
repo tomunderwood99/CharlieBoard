@@ -4,8 +4,8 @@ Used by both monitoring/health_monitor.py and monitoring/network_monitor.py so
 the two agree on what "the network is down" means. The key distinction is:
 
   - gateway reachable, Internet not  -> upstream outage (ISP / neighborhood).
-    Nothing on the Pi can fix this; bouncing Wi-Fi, rebooting or deleting the
-    saved network only makes recovery slower.
+    Nothing on the Pi can fix this; bouncing Wi-Fi or rebooting only makes
+    recovery slower.
   - gateway NOT reachable            -> local fault (bad link, hung driver,
     DHCP failure). A bounce or reboot may genuinely help.
 

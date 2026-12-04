@@ -46,17 +46,14 @@ Escalation path when WiFi cannot be restored in-process (router unreachable):
   monitoring/wifi_recovery.decide_recovery() what to do:
     - router reachable, Internet down (upstream outage) -> keep waiting.
     - router unreachable / unknown, or Internet fine    -> `shutdown -r now`.
-    - Only if the router is reachable, the Internet is down, the helper is
-      installed AND the active network has NEVER reached the Internet in
-      WIFI_PROFILE_MIN_OBSERVED_HOURS of observation (captive portal, wrong
-      upstream) does it delete that NM profile before rebooting. A network
-      that has worked before is never deleted.
+    - setup portal (AP) is up                           -> keep waiting.
+    Saved Wi-Fi profiles are never deleted.
        │
        ▼
   Next boot: if the headless_wifi_helper is installed alongside CharlieBoard
   (see deployment/quick_start/setup_mbta_controller.sh --with-wifi-helper),
   its `wifi_configurator.service` runs Before=network-online.target, waits
-  ~30s for wlan0 to associate, and — if it cannot — brings up a captive-
+  (SAVED_PROFILE_WAIT_SECONDS) for wlan0 to associate, and — if it cannot — brings up a captive-
   portal access point at 192.168.4.1 so the user can hand the Pi new WiFi
   credentials (and optionally a new MBTA API key) from a phone. CharlieBoard's
   services are After=network-online.target, so they wait until either WiFi

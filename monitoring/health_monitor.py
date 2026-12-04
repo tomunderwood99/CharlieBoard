@@ -5,7 +5,6 @@ import logging
 import subprocess
 import requests
 from datetime import datetime, timedelta
-from typing import Optional, Tuple
 import os
 import sys
 from logging.handlers import RotatingFileHandler
@@ -42,15 +41,7 @@ from monitoring.connectivity import (
     helper_portal_running,
     internet_reachable,
 )
-from monitoring.wifi_recovery import Recovery, WifiHistory, decide_recovery
-
-# Name of the headless_wifi_helper systemd unit (also defined in
-# monitoring/connectivity.py, which uses it for helper_portal_running()). We only ever delete the
-# active Wi-Fi connection profile when this unit is installed (without the
-# helper, deleting the connection would orphan the Pi: no way to re-enter
-# credentials without a console / SD-card re-flash) AND the network has never
-# worked (see monitoring/wifi_recovery.py).
-WIFI_HELPER_UNIT = "wifi_configurator.service"
+from monitoring.wifi_recovery import Recovery, decide_recovery
 
 # Configure logging with smaller file size
 # Note: No StreamHandler - when running via systemd, stdout is captured by journalctl
@@ -70,29 +61,6 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def _wifi_helper_installed() -> bool:
-    """Return True if headless_wifi_helper's systemd unit is installed.
-
-    We check `list-unit-files` rather than `is-enabled` because a hand-disabled
-    unit is still a recovery target — its presence implies the user has the
-    helper repo on disk and can re-enable it from the captive portal. We do
-    NOT require the unit to be active right now (it's expected to be inactive
-    once boot has succeeded).
-    """
-    try:
-        result = subprocess.run(
-            ["systemctl", "list-unit-files", WIFI_HELPER_UNIT, "--no-legend"],
-            capture_output=True, text=True,
-            timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
-        )
-        # Output is e.g. "wifi_configurator.service enabled enabled" when present,
-        # empty string when absent.
-        return WIFI_HELPER_UNIT in result.stdout
-    except Exception as e:
-        logger.debug("Could not query systemctl for %s: %s", WIFI_HELPER_UNIT, e)
-        return False
-
-
 class SystemHealthService:
     """Service to monitor system health and perform maintenance."""
     
@@ -102,9 +70,6 @@ class SystemHealthService:
         self.last_reboot = datetime.now()
         self.unhealthy_since = None
         self.consecutive_failures = 0
-        # Remembers which Wi-Fi connections have ever reached the Internet so
-        # a saved network that has worked is never deleted (wifi_recovery.py).
-        self.wifi_history = WifiHistory()
         # True while we are deliberately not rebooting because the outage is
         # upstream of our router; used to log the state change only once.
         self._waiting_for_upstream = False
@@ -130,9 +95,6 @@ class SystemHealthService:
                 self.unhealthy_since = None
                 self.consecutive_failures = 0
                 self._waiting_for_upstream = False
-                # A healthy /health means fresh MBTA data arrived over the
-                # active Wi-Fi connection, i.e. it has reached the Internet.
-                self._record_wifi_history(internet_ok=True)
                 return True
             
             # System is unhealthy
@@ -215,39 +177,17 @@ class SystemHealthService:
         logger.warning(f"Display service not available after {max_wait}s, starting monitoring anyway")
         return False
     
-    def _record_wifi_history(self, internet_ok: bool) -> None:
-        """Note on disk that the active Wi-Fi connection has reached the Internet.
-
-        Throttled (`WIFI_HISTORY_WRITE_INTERVAL_SECONDS`) so the common
-        healthy path costs one timestamp comparison. Never raises: history is
-        a safety net and must not be able to break health checking.
-        """
-        if not internet_ok:
-            return
-        try:
-            if not self.wifi_history.record_due():
-                return
-            connection_name = active_wifi_connection_name()
-            if connection_name and not connection_is_ap(connection_name):
-                self.wifi_history.record_internet_ok(connection_name)
-        except Exception as e:
-            logger.debug("Could not record Wi-Fi history: %s", e)
-
-    def _choose_recovery(self) -> Tuple[Recovery, Optional[str]]:
+    def _choose_recovery(self) -> Recovery:
         """Pick what to do now that a reboot would normally be issued.
 
-        Gathers observations (Internet probes, router ping, NM profile name)
-        and hands them to the pure `decide_recovery()`. The key behavior: if
-        the router answers but the Internet does not, that is an ISP /
-        neighborhood outage. We WAIT instead of rebooting, and we never touch
-        the saved Wi-Fi profile of a network that has worked before.
+        Gathers observations (Internet probes, router ping, whether the setup
+        portal is up) and hands them to the pure `decide_recovery()`. The key
+        behavior: if the router answers but the Internet does not, that is an
+        ISP / neighborhood outage and we WAIT instead of rebooting. Saved
+        Wi-Fi profiles are never touched.
 
-        Returns:
-            (action, connection_name). connection_name is only set when the
-            action is DELETE_PROFILE_AND_REBOOT.
-
-        Any failure falls back to a plain REBOOT (never a profile deletion),
-        so a probe or nmcli problem can never block the normal recovery path.
+        Any failure falls back to a plain REBOOT, so a probe or nmcli problem
+        can never block the normal recovery path.
         """
         try:
             connection_name = active_wifi_connection_name()
@@ -262,79 +202,24 @@ class SystemHealthService:
             internet_ok = False if ap_mode else internet_reachable()
             gateway_ok = None if (ap_mode or internet_ok) else gateway_reachable()
 
-            expendable = False
-            helper_installed = False
-            # Only look at the profile when we are in the one situation where
-            # deleting it could ever be allowed (router up, Internet down).
-            if not ap_mode and not internet_ok and gateway_ok is True and connection_name:
-                # No-op if we already have history; starts the "observed
-                # for N hours" clock for a profile we have never seen.
-                self.wifi_history.observe(connection_name)
-                expendable = self.wifi_history.profile_expendable(connection_name)
-                helper_installed = _wifi_helper_installed()
-
             action = decide_recovery(
                 quiet_hours=is_mbta_quiet_hours(),
                 internet_ok=internet_ok,
                 gateway_ok=gateway_ok,
-                profile_expendable=expendable,
-                helper_installed=helper_installed,
                 ap_mode=ap_mode,
             )
             logger.info(
                 "Recovery decision: %s (ap_mode=%s, internet_ok=%s, gateway_ok=%s, "
-                "profile=%r, profile_expendable=%s, helper_installed=%s)",
+                "profile=%r)",
                 action.value, ap_mode, internet_ok, gateway_ok, connection_name,
-                expendable, helper_installed,
             )
-            if action is Recovery.DELETE_PROFILE_AND_REBOOT:
-                return action, connection_name
-            return action, None
+            return action
         except Exception as e:
             logger.error(
                 "Recovery decision raised %s: %s - falling back to a plain reboot.",
                 type(e).__name__, e,
             )
-            return Recovery.REBOOT, None
-
-    def _delete_wifi_profile(self, connection_name: str) -> None:
-        """Delete a NetworkManager profile that has never reached the Internet.
-
-        Only called when `decide_recovery` returns DELETE_PROFILE_AND_REBOOT:
-        the router answers, the Internet never worked on this profile in the
-        whole observation window, and the helper is installed, so the next
-        boot opens the captive portal and the user can pick another network.
-        Failure is non-fatal; the reboot proceeds regardless.
-        """
-        try:
-            logger.warning(
-                "Wi-Fi '%s' has never reached the Internet (router reachable, "
-                "no public endpoint reachable). Deleting it before reboot so "
-                "headless_wifi_helper can surface the captive portal.",
-                connection_name,
-            )
-            result = subprocess.run(
-                ["nmcli", "connection", "delete", "id", connection_name],
-                capture_output=True, text=True,
-                timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
-            )
-            if result.returncode != 0:
-                logger.error(
-                    "nmcli connection delete '%s' failed (rc=%s): %s",
-                    connection_name, result.returncode, result.stderr.strip(),
-                )
-            else:
-                logger.warning(
-                    "Deleted NM connection '%s'. The next boot will land in "
-                    "the captive portal at http://192.168.4.1.",
-                    connection_name,
-                )
-        except Exception as e:
-            logger.error(
-                "Deleting NM connection raised %s: %s - proceeding with "
-                "reboot anyway.",
-                type(e).__name__, e,
-            )
+            return Recovery.REBOOT
 
     def run(self) -> None:
         """Run the system health service."""
@@ -342,14 +227,6 @@ class SystemHealthService:
         
         # Wait for the display service to be ready before starting health checks
         self.wait_for_display_service()
-
-        # Start the "observed for N hours" clock for the current Wi-Fi profile.
-        try:
-            startup_connection = active_wifi_connection_name()
-            if startup_connection and not connection_is_ap(startup_connection):
-                self.wifi_history.observe(startup_connection)
-        except Exception as e:
-            logger.debug("Could not observe Wi-Fi connection at startup: %s", e)
         
         while True:
             try:
@@ -361,7 +238,7 @@ class SystemHealthService:
                     # A reboot cannot fix an ISP / neighborhood outage, so
                     # first work out whether the router is up but the
                     # Internet is not. If so we keep polling instead.
-                    action, connection_name = self._choose_recovery()
+                    action = self._choose_recovery()
                     if action is Recovery.WAIT:
                         if not self._waiting_for_upstream:
                             logger.warning(
@@ -373,8 +250,6 @@ class SystemHealthService:
                         time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)
                         continue
                     logger.warning("System unhealthy, initiating reboot...")
-                    if action is Recovery.DELETE_PROFILE_AND_REBOOT and connection_name:
-                        self._delete_wifi_profile(connection_name)
                     subprocess.run(['sudo', 'shutdown', '-r', 'now'])
                     break
                 

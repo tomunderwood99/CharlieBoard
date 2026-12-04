@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 
 setup(
-    name="mbta_led_controller",
+    name="mta_led_controller",
     version="0.1.0",
     license="MIT",
     packages=find_packages(),
@@ -13,7 +13,8 @@ setup(
     install_requires=[
         "Flask>=2.0.0",
         "requests>=2.25.0",
-        "sseclient>=0.0.27",
+        "gtfs-realtime-bindings>=1.0.0",
+        "protobuf>=4.0.0",
         "python-dotenv>=0.19.0",
         "rpi-ws281x>=4.3.0",
         "adafruit-blinka>=6.0.0",
@@ -22,4 +23,4 @@ setup(
         "pytz>=2021.1",
         "RPi.GPIO",
     ],
-) 
+)

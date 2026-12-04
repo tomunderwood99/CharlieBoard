@@ -18,18 +18,10 @@ COLOR_NAME_MAP = {
     'stopped': 'stopped_color',
     'incoming': 'incoming_color',
     'transit': 'transit_color',
-    'min_speed': 'min_speed_color',
-    'max_speed': 'max_speed_color',
-    'null_speed': 'null_speed_color',
-    'min_occupancy': 'min_occupancy_color',
-    'max_occupancy': 'max_occupancy_color',
-    'null_occupancy': 'null_occupancy_color',
 }
 
 MODE_COLORS = {
     'vehicles': ['stopped_color', 'incoming_color', 'transit_color'],
-    'speed': ['min_speed_color', 'max_speed_color', 'null_speed_color'],
-    'occupancy': ['min_occupancy_color', 'max_occupancy_color', 'null_occupancy_color'],
     'rainbow': [],
 }
 
@@ -44,14 +36,14 @@ def _color_label(settings_key: str) -> str:
 def cmd_show(settings_manager: SettingsManager) -> int:
     """Print current settings."""
     settings = settings_manager.load_settings()
-    
+
     print(f"Route:        {settings.get('route', 'unknown')}")
     print(f"Display mode: {settings.get('display_mode', 'unknown')}")
     print(f"Power:        {settings.get('power_switch', 'unknown')}")
     print(f"Bedtime:      {settings.get('bedtime_start')} - {settings.get('bedtime_end')}")
     print(f"Brightness:   {settings.get('brightness')}")
     print()
-    
+
     mode = settings.get('display_mode', 'vehicles')
     color_keys = MODE_COLORS.get(mode, [])
     if color_keys:
@@ -62,13 +54,13 @@ def cmd_show(settings_manager: SettingsManager) -> int:
             print(f"  {label:16} {format_color(rgb)}")
     elif mode == 'rainbow':
         print("Colors: (rainbow mode uses animated colors)")
-    
+
     print()
     print("All colors:")
     for name, key in sorted(COLOR_NAME_MAP.items()):
         rgb = settings.get(key, [0, 0, 0])
         print(f"  {name:16} {format_color(rgb)}")
-    
+
     print()
     print(f"Settings file: {settings_manager.env_file}")
     return 0
@@ -86,7 +78,7 @@ def _save_and_report(
         return 1
     print(message)
     if preserve_route:
-        print("Running display will pick up changes on the next stream event.")
+        print("Running display will pick up changes on the next feed poll.")
     return 0
 
 
@@ -97,14 +89,14 @@ def cmd_set_route(settings_manager: SettingsManager, route: str) -> int:
             file=sys.stderr,
         )
         return 1
-    
+
     if not settings_manager.patch_settings(
         {'route': route},
         preserve_route=False,
     ):
         print("Failed to save route.", file=sys.stderr)
         return 1
-    
+
     print(f"Route set to {route}.")
     if not restart_display_services():
         return 1
@@ -165,19 +157,19 @@ def cmd_set_bedtime(
     if start is None and end is None:
         print("Provide --start and/or --end (HH:MM).", file=sys.stderr)
         return 1
-    
+
     updates = {}
     if start is not None:
         updates['bedtime_start'] = start
     if end is not None:
         updates['bedtime_end'] = end
-    
+
     parts = []
     if start is not None:
         parts.append(f"start {start}")
     if end is not None:
         parts.append(f"end {end}")
-    
+
     return _save_and_report(
         settings_manager,
         updates,
@@ -199,13 +191,13 @@ def cmd_set_color(
             file=sys.stderr,
         )
         return 1
-    
+
     try:
         rgb = parse_color(color_value)
     except ValueError as e:
         print(str(e), file=sys.stderr)
         return 1
-    
+
     return _save_and_report(
         settings_manager,
         {settings_key: rgb},

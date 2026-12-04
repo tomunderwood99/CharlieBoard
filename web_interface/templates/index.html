@@ -377,7 +377,7 @@
     <h1>Display Controller</h1>
 
     <!-- Hidden input for default route -->
-    <input type="hidden" id="route" name="route" value="Red">
+    <input type="hidden" id="route" name="route" value="7">
 
     <!-- 2) LED Brightness, Mode selector, On/off switch, Save button -->
     <div class="box top-controls">
@@ -388,8 +388,6 @@
         <div class="top-control-item">
             <select id="display-mode" class="mode-select" style="width: 100%; height: 44px; border-radius: 5px; background-color: #2196F3; color: white; border: none; padding: 0 10px; cursor: pointer;">
                 <option value="vehicles" title="Show train locations and movements" {% if settings.get('DISPLAY_MODE') == 'vehicles' %}selected{% endif %}>Vehicles</option>
-                <option value="speed" title="Display train speeds using color intensity" {% if settings.get('DISPLAY_MODE') == 'speed' %}selected{% endif %}>Speed</option>
-                <option value="occupancy" title="Show passenger occupancy levels at stations" {% if settings.get('DISPLAY_MODE') == 'occupancy' %}selected{% endif %}>Occupancy</option>
                 <option value="rainbow" title="Display a moving rainbow pattern" {% if settings.get('DISPLAY_MODE') == 'rainbow' %}selected{% endif %}>Rainbow</option>
             </select>
         </div>
@@ -418,41 +416,7 @@
             <div class="color-selector">
                 <label for="stopped-color">Arrived:</label>
                 <input type="color" id="stopped-color" name="stopped-color" 
-                    value="{% set color = settings.get('STOPPED_COLOR', [255, 0, 0]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
-            </div>
-        </div>
-        <div class="inline-controls" id="speed-colors" style="display: none;">
-            <div class="color-selector">
-                <label for="min-speed-color">Min Speed:</label>
-                <input type="color" id="min-speed-color" name="min-speed-color" 
-                    value="{% set color = settings.get('MIN_SPEED_COLOR', [0, 255, 0]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
-            </div>
-            <div class="color-selector">
-                <label for="max-speed-color">Max Speed:</label>
-                <input type="color" id="max-speed-color" name="max-speed-color" 
-                    value="{% set color = settings.get('MAX_SPEED_COLOR', [255, 0, 0]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
-            </div>
-            <div class="color-selector">
-                <label for="null-speed-color">No Data:</label>
-                <input type="color" id="null-speed-color" name="null-speed-color" 
-                    value="{% set color = settings.get('NULL_SPEED_COLOR', [0, 0, 255]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
-            </div>
-        </div>
-        <div class="inline-controls" id="occupancy-colors" style="display: none;">
-            <div class="color-selector">
-                <label for="min-occupancy-color">Min Occupancy:</label>
-                <input type="color" id="min-occupancy-color" name="min-occupancy-color" 
-                    value="{% set color = settings.get('MIN_OCCUPANCY_COLOR', [0, 255, 0]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
-            </div>
-            <div class="color-selector">
-                <label for="max-occupancy-color">Max Occupancy:</label>
-                <input type="color" id="max-occupancy-color" name="max-occupancy-color" 
-                    value="{% set color = settings.get('MAX_OCCUPANCY_COLOR', [255, 0, 0]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
-            </div>
-            <div class="color-selector">
-                <label for="null-occupancy-color">No Data:</label>
-                <input type="color" id="null-occupancy-color" name="null-occupancy-color" 
-                    value="{% set color = settings.get('NULL_OCCUPANCY_COLOR', [0, 0, 255]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
+                    value="{% set color = settings.get('STOPPED_COLOR', [185, 51, 173]) %}#{{ '%02x%02x%02x' % (color[0], color[1], color[2]) }}">
             </div>
         </div>
     </div>
@@ -506,12 +470,6 @@
         </button>
         <div class="health-content" id="health-content">
             <div class="health-content-inner">
-                <!-- MBTA API Key Input -->
-                <div class="control-group">
-                    <label for="mbta-api-key">MBTA API Key:</label>
-                    <input type="text" id="mbta-api-key" name="mbta-api-key" value="{{ settings.get('MBTA_API_KEY', '') }}" style="width: 100%;">
-                </div>
-                
                 <!-- System Status Display -->
                 <div class="control-group" style="margin-top: 20px;">
                     <h3 style="margin: 0 0 10px 0; color: #333;">System Status</h3>
@@ -535,24 +493,9 @@
         }
 
         function updateColorSelectors(mode) {
-            // Hide all color selector groups
-            document.getElementById('vehicle-colors').style.display = 'none';
-            document.getElementById('speed-colors').style.display = 'none';
-            document.getElementById('occupancy-colors').style.display = 'none';
-
-            // Show the appropriate color selector group based on mode
-            switch(mode) {
-                case 'vehicles':
-                    document.getElementById('vehicle-colors').style.display = 'flex';
-                    break;
-                case 'speed':
-                    document.getElementById('speed-colors').style.display = 'flex';
-                    break;
-                case 'occupancy':
-                    document.getElementById('occupancy-colors').style.display = 'flex';
-                    break;
-                // Rainbow mode doesn't need color selectors
-            }
+            // Hide vehicle colors for rainbow; show for vehicles
+            document.getElementById('vehicle-colors').style.display =
+                mode === 'vehicles' ? 'flex' : 'none';
         }
 
         // Add event listener for mode changes
@@ -588,28 +531,11 @@
                 'power_switch': document.getElementById('power-switch-btn').classList.contains('on') ? 'on' : 'off',
                 'debugger': debuggerOptions,
                 'rainbow_mode': rainbowBtn && rainbowBtn.classList.contains('on') ? 'on' : 'off',
-                // Always include all color settings
                 // Vehicle mode colors
                 'stopped_color': rgbToTuple(document.getElementById('stopped-color').value),
                 'incoming_color': rgbToTuple(document.getElementById('incoming-color').value),
-                'transit_color': rgbToTuple(document.getElementById('transit-color').value),
-                // Speed mode colors
-                'min_speed_color': rgbToTuple(document.getElementById('min-speed-color').value),
-                'max_speed_color': rgbToTuple(document.getElementById('max-speed-color').value),
-                'null_speed_color': rgbToTuple(document.getElementById('null-speed-color').value),
-                // Occupancy mode colors
-                'min_occupancy_color': rgbToTuple(document.getElementById('min-occupancy-color').value),
-                'max_occupancy_color': rgbToTuple(document.getElementById('max-occupancy-color').value),
-                'null_occupancy_color': rgbToTuple(document.getElementById('null-occupancy-color').value)
+                'transit_color': rgbToTuple(document.getElementById('transit-color').value)
             };
-
-            // Only include the MBTA API key if it's been changed from the masked value
-            const mbtaApiKey = document.getElementById('mbta-api-key').value;
-            if (mbtaApiKey.trim() !== '' && mbtaApiKey !== '********') {
-                settings['mbta_api_key'] = mbtaApiKey;
-            } else if (mbtaApiKey === '********') {
-                settings['mbta_api_key'] = '********';  // This will signal the backend to keep the existing key
-            }
 
             fetch('/save_settings', {
                 method: 'POST',
@@ -655,22 +581,10 @@
                 updateColorSelectors(displayMode);
 
                 // Load colors based on mode - use helper function for safe color retrieval
-                switch(displayMode) {
-                    case 'vehicles':
-                        document.getElementById('stopped-color').value = rgbToHex(getColorSetting(settings, 'stopped_color', [255, 0, 0]));
-                        document.getElementById('incoming-color').value = rgbToHex(getColorSetting(settings, 'incoming_color', [255, 75, 75]));
-                        document.getElementById('transit-color').value = rgbToHex(getColorSetting(settings, 'transit_color', [150, 150, 150]));
-                        break;
-                    case 'speed':
-                        document.getElementById('min-speed-color').value = rgbToHex(getColorSetting(settings, 'min_speed_color', [0, 255, 0]));
-                        document.getElementById('max-speed-color').value = rgbToHex(getColorSetting(settings, 'max_speed_color', [255, 0, 0]));
-                        document.getElementById('null-speed-color').value = rgbToHex(getColorSetting(settings, 'null_speed_color', [0, 0, 255]));
-                        break;
-                    case 'occupancy':
-                        document.getElementById('min-occupancy-color').value = rgbToHex(getColorSetting(settings, 'min_occupancy_color', [0, 255, 0]));
-                        document.getElementById('max-occupancy-color').value = rgbToHex(getColorSetting(settings, 'max_occupancy_color', [255, 0, 0]));
-                        document.getElementById('null-occupancy-color').value = rgbToHex(getColorSetting(settings, 'null_occupancy_color', [0, 0, 255]));
-                        break;
+                if (displayMode === 'vehicles') {
+                    document.getElementById('stopped-color').value = rgbToHex(getColorSetting(settings, 'stopped_color', [185, 51, 173]));
+                    document.getElementById('incoming-color').value = rgbToHex(getColorSetting(settings, 'incoming_color', [255, 75, 75]));
+                    document.getElementById('transit-color').value = rgbToHex(getColorSetting(settings, 'transit_color', [150, 150, 150]));
                 }
 
                 // Load other settings using safe helper functions
@@ -717,9 +631,6 @@
                     rainbowBtn.classList.toggle('off', rainbowMode !== 'on');
                 }
 
-                // Load MBTA API Key
-                document.getElementById('mbta-api-key').value = getSetting(settings, 'mbta_api_key', '');
-                
                 // Store loaded settings as the baseline for change detection
                 setTimeout(() => {
                     storeCurrentSettings();
@@ -736,16 +647,10 @@
             document.getElementById('display-mode').value = 'vehicles';
             updateColorSelectors('vehicles');
             
-            // Set default colors
-            document.getElementById('stopped-color').value = '#ff0000';
+            // Set default colors (stopped = 7 purple)
+            document.getElementById('stopped-color').value = '#b933ad';
             document.getElementById('incoming-color').value = '#ff4b4b';
             document.getElementById('transit-color').value = '#969696';
-            document.getElementById('min-speed-color').value = '#00ff00';
-            document.getElementById('max-speed-color').value = '#ff0000';
-            document.getElementById('null-speed-color').value = '#0000ff';
-            document.getElementById('min-occupancy-color').value = '#00ff00';
-            document.getElementById('max-occupancy-color').value = '#ff0000';
-            document.getElementById('null-occupancy-color').value = '#0000ff';
             
             // Set default times and brightness
             document.getElementById('bedtime-start').value = '22:00';
@@ -783,7 +688,6 @@
             }
             
             // Clear API key
-            document.getElementById('mbta-api-key').value = '';
             
             // Store default settings as the baseline for change detection
             setTimeout(() => {
@@ -1092,17 +996,10 @@
                 'power_switch': document.getElementById('power-switch-btn').classList.contains('on') ? 'on' : 'off',
                 'debugger': debuggerOptions.sort().join(','), // Sort for consistent comparison
                 'rainbow_mode': rainbowBtn && rainbowBtn.classList.contains('on') ? 'on' : 'off',
-                'mbta_api_key': document.getElementById('mbta-api-key').value,
                 // Color settings
                 'stopped_color': document.getElementById('stopped-color').value,
                 'incoming_color': document.getElementById('incoming-color').value,
-                'transit_color': document.getElementById('transit-color').value,
-                'min_speed_color': document.getElementById('min-speed-color').value,
-                'max_speed_color': document.getElementById('max-speed-color').value,
-                'null_speed_color': document.getElementById('null-speed-color').value,
-                'min_occupancy_color': document.getElementById('min-occupancy-color').value,
-                'max_occupancy_color': document.getElementById('max-occupancy-color').value,
-                'null_occupancy_color': document.getElementById('null-occupancy-color').value
+                'transit_color': document.getElementById('transit-color').value
             };
         }
 

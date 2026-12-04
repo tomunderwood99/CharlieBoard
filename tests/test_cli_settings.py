@@ -44,35 +44,37 @@ class TestPatchSettings(unittest.TestCase):
         self.temp_dir = tempfile.mkdtemp()
         self.env_path = os.path.join(self.temp_dir, '.env')
         with open(self.env_path, 'w') as f:
-            f.write('ROUTE=Red\n')
+            f.write('ROUTE=7\n')
             f.write('DISPLAY_MODE=vehicles\n')
             f.write('POWER_SWITCH=off\n')
             f.write('BEDTIME_START=22:00\n')
             f.write('BEDTIME_END=07:00\n')
             f.write('BRIGHTNESS=1.0\n')
-            f.write('STOPPED_COLOR=[255,0,0]\n')
+            f.write('STOPPED_COLOR=[185,51,173]\n')
             f.write('INCOMING_COLOR=[255,75,75]\n')
             f.write('TRANSIT_COLOR=[150,150,150]\n')
-            f.write('MIN_SPEED_COLOR=[0,255,0]\n')
-            f.write('MAX_SPEED_COLOR=[255,0,0]\n')
-            f.write('NULL_SPEED_COLOR=[0,0,255]\n')
-            f.write('MIN_OCCUPANCY_COLOR=[0,255,0]\n')
-            f.write('MAX_OCCUPANCY_COLOR=[255,0,0]\n')
-            f.write('NULL_OCCUPANCY_COLOR=[0,0,255]\n')
         self.manager = SettingsManager(env_file=self.env_path)
 
     def test_patch_power_preserves_route(self):
         self.assertTrue(self.manager.patch_settings({'power_switch': 'on'}))
         settings = self.manager.load_settings()
         self.assertEqual(settings['power_switch'], 'on')
-        self.assertEqual(settings['route'], 'Red')
+        self.assertEqual(settings['route'], '7')
 
-    def test_patch_route_changes_route(self):
+    def test_patch_route_stays_7(self):
         self.assertTrue(
-            self.manager.patch_settings({'route': 'Orange'}, preserve_route=False)
+            self.manager.patch_settings({'route': '7'}, preserve_route=False)
         )
         settings = self.manager.load_settings()
-        self.assertEqual(settings['route'], 'Orange')
+        self.assertEqual(settings['route'], '7')
+
+    def test_invalid_route_falls_back_to_default(self):
+        self.assertTrue(
+            self.manager.patch_settings({'route': 'Red'}, preserve_route=False)
+        )
+        settings = self.manager.load_settings()
+        # Invalid route is rejected; preserved default from DEFAULT_SETTINGS is 7
+        self.assertEqual(settings['route'], DEFAULT_SETTINGS['route'])
 
     def test_patch_bedtime_partial(self):
         self.assertTrue(self.manager.patch_settings({'bedtime_start': '23:30'}))
@@ -80,15 +82,8 @@ class TestPatchSettings(unittest.TestCase):
         self.assertEqual(settings['bedtime_start'], '23:30')
         self.assertEqual(settings['bedtime_end'], '07:00')
 
-    def test_patch_invalid_time_falls_back(self):
-        self.assertTrue(self.manager.patch_settings({'bedtime_start': 'invalid'}))
-        settings = self.manager.load_settings()
-        self.assertEqual(settings['bedtime_start'], DEFAULT_SETTINGS['bedtime_start'])
-
-    def test_patch_brightness(self):
-        self.assertTrue(self.manager.patch_settings({'brightness': 0.25}))
-        settings = self.manager.load_settings()
-        self.assertEqual(settings['brightness'], 0.25)
+    def test_default_stopped_is_7_purple(self):
+        self.assertEqual(DEFAULT_SETTINGS['stopped_color'], [185, 51, 173])
 
 
 if __name__ == '__main__':

@@ -13,8 +13,7 @@ from config.settings import SettingsManager
 from config.validation import DEFAULT_SETTINGS
 from monitoring.metrics import SystemMetrics
 from monitoring.system_utils import format_uptime
-from config.station_id_maps import station_id_maps
-from config.constants import API_KEY_MIN_LENGTH, WEB_SERVER_PORT
+from config.constants import WEB_SERVER_PORT
 import logging
 from datetime import datetime
 
@@ -69,18 +68,18 @@ def get_system_status():
     try:
         health_status = metrics.get_health_status()
         performance_metrics = metrics.get_performance_metrics()
-        
+
         # Format uptimes for display using shared utility
         session_uptime_str = format_uptime(health_status.get('session_uptime_seconds', 0))
         total_uptime_str = format_uptime(health_status.get('total_uptime_seconds', 0))
-        
+
         # Determine overall system health
         overall_healthy = health_status.get('healthy', False)
-        
+
         # Check individual component health
         api_healthy = health_status.get('api_healthy', False)
         led_healthy = health_status.get('led_healthy', False)
-        
+
         # Create detailed status
         system_status = {
             'overall_healthy': overall_healthy,
@@ -98,7 +97,7 @@ def get_system_status():
                 'api': {
                     'healthy': api_healthy,
                     'status': 'Healthy' if api_healthy else 'Unhealthy',
-                    'details': 'MBTA API connection working' if api_healthy else 'MBTA API connection issues'
+                    'details': 'MTA feed connection working' if api_healthy else 'MTA feed connection issues'
                 },
                 'led': {
                     'healthy': led_healthy,
@@ -108,7 +107,7 @@ def get_system_status():
             },
             'last_check': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
-        
+
         return jsonify(system_status)
     except Exception as e:
         logger.error(f"Failed to get system status: {e}")
@@ -127,7 +126,7 @@ def index():
         # Force reload to ensure we get the most current settings
         # This prevents issues with cached environment variables
         settings = settings_manager.force_reload()
-            
+
         # If settings is empty, try to load defaults or show error
         if not settings:
             logger.warning("No settings found, attempting to load defaults")
@@ -135,19 +134,15 @@ def index():
             if not settings:
                 logger.error("No default settings available")
                 settings = {}
-        
+
         # Convert settings keys to uppercase to match the template expectations
         template_settings = {k.upper(): v for k, v in settings.items()}
-        
-        # Mask the API key if it exists
-        if 'MBTA_API_KEY' in template_settings:
-            template_settings['MBTA_API_KEY'] = '********' if template_settings['MBTA_API_KEY'] else ''
-            
+
         # Update the template settings to include the rainbow mode and display mode
         template_settings['RAINBOW_MODE'] = settings.get('rainbow_mode', 'off')
         template_settings['DISPLAY_MODE'] = settings.get('display_mode', 'vehicles')
         template_settings['SHOW_DEBUGGER_OPTIONS'] = settings.get('show_debugger_options', False)
-        
+
         return render_template('index.html', settings=template_settings)
     except Exception as e:
         logger.error(f"Error loading settings for index page: {e}", exc_info=True)
@@ -163,36 +158,13 @@ def save_settings_route():
         settings = request.json
         # Convert settings keys to lowercase for storage
         storage_settings = {k.lower(): v for k, v in settings.items()}
-        
-        # Handle API key preservation - only update if a valid new key is provided
-        api_key = storage_settings.get('mbta_api_key', '')
-        should_preserve_existing = (
-            api_key == '********' or  # Masked key from frontend
-            api_key == '' or          # Empty string
-            api_key is None or        # None value
-            api_key == 'None' or      # String 'None'
-            (isinstance(api_key, str) and len(api_key.strip()) < API_KEY_MIN_LENGTH)  # Too short to be valid
-        )
-        
-        if should_preserve_existing:
-            # Get current settings to preserve existing API key
-            current_settings = settings_manager.check_and_reload()
-            if current_settings is None:
-                current_settings = settings_manager.load_settings()
-            
-            if current_settings and current_settings.get('mbta_api_key'):
-                storage_settings['mbta_api_key'] = current_settings['mbta_api_key']
-            else:
-                # No existing key, set to None
-                storage_settings['mbta_api_key'] = None
-        
+
         # Save all settings to the configuration file
         settings_manager.save_settings(storage_settings)
-        
+
         # Force reload to ensure the new settings are immediately available
-        # This prevents caching issues with python-decouple
         settings_manager.force_reload()
-        
+
         return jsonify(message='Settings saved!')
     except Exception as e:
         logger.error(f"Error saving settings: {e}", exc_info=True)
@@ -202,16 +174,11 @@ def save_settings_route():
 def get_settings():
     try:
         # Force reload to ensure we get the most current settings
-        # This prevents issues with cached environment variables
         settings = settings_manager.force_reload()
-            
+
         # Convert settings keys to uppercase for consistency with frontend
         response_settings = {k.upper(): v for k, v in settings.items()}
-        
-        # Mask the API key if it exists
-        if 'MBTA_API_KEY' in response_settings:
-            response_settings['MBTA_API_KEY'] = '********' if response_settings['MBTA_API_KEY'] else ''
-            
+
         return jsonify(response_settings)
     except Exception as e:
         logger.error(f"Error loading settings: {e}", exc_info=True)

@@ -364,7 +364,7 @@ def main():
         
         # Start LED controller
         controller_process = start_process(
-            [sys.executable, 'main/mbta_stream.py'],
+            [sys.executable, 'main/mta_stream.py'],
             'LED Controller'
         )
         if controller_process:

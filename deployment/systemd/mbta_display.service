@@ -1,5 +1,5 @@
 [Unit]
-Description=MBTA LED Display Controller
+Description=MTA Flushing Line LED Display Controller
 After=network-online.target
 Wants=network-online.target
 

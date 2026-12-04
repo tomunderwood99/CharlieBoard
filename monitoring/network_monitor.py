@@ -58,7 +58,7 @@ This module does NOT call `systemctl start wifi_configurator.service` itself
 at runtime; the captive portal is reached purely via the reboot path above.
 
 If you want to disable this for lower resource usage, you can remove the NetworkMonitor
-initialization from mbta_stream.py and handle network status purely based on SSE failures.
+initialization from mta_stream.py and handle network status purely based on feed poll failures.
 """
 
 import subprocess
@@ -143,7 +143,7 @@ class NetworkMonitor:
         """
         try:
             # Try to reach a reliable endpoint
-            response = requests.get("https://api-v3.mbta.com/", timeout=NETWORK_REQUEST_TIMEOUT_SECONDS)
+            response = requests.get("https://api-endpoint.mta.info/", timeout=NETWORK_REQUEST_TIMEOUT_SECONDS)
             return response.status_code == 200
         except Exception:
             return False

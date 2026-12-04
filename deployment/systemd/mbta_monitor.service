@@ -1,5 +1,5 @@
 [Unit]
-Description=MBTA System Health Service
+Description=MTA System Health Service
 After=network-online.target mbta_display.service
 Wants=network-online.target
 

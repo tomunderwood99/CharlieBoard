@@ -1,11 +1,11 @@
 """
-MBTA LED Controller - Display Module
+MTA LED Controller - Display Module
 
 This module contains all display-related functionality including LED control,
 display modes, and mode management.
 
-Hardware-dependent imports (LEDController) are lazy so pure helpers like
-speed_estimator can be unit-tested off-device.
+Hardware-dependent imports (LEDController) are lazy so pure helpers can be
+unit-tested off-device.
 """
 
 from typing import TYPE_CHECKING

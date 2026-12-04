@@ -17,10 +17,10 @@ Prints route, display mode, power, bedtimes, brightness, and colors.
 ### Set display mode
 
 ```bash
-charlieboard set mode vehicles    # vehicles | occupancy | speed | rainbow
+charlieboard set mode vehicles    # vehicles | rainbow
 ```
 
-Picked up by the running display on the next MBTA stream event (usually within seconds).
+Picked up by the running display on the next MTA feed poll (usually within ~15 seconds).
 
 ### Set power
 
@@ -36,7 +36,7 @@ charlieboard set brightness 0.5
 charlieboard set brightness 1.0
 ```
 
-Brightness is on a 0.0–1.0 scale (same as the web UI slider). Picked up by the running display on the next stream event.
+Brightness is on a 0.0–1.0 scale (same as the web UI slider). Picked up by the running display on the next feed poll.
 
 ### Set bedtimes
 
@@ -48,12 +48,12 @@ charlieboard set bedtime --end 06:00      # start unchanged
 
 Times use 24-hour `HH:MM` format.
 
-### Set colors (legend / color keys)
+### Set colors (vehicle status)
 
 ```bash
-charlieboard set color stopped 255,0,0
+charlieboard set color stopped 185,51,173
 charlieboard set color incoming #ff4b4b
-charlieboard set color max_occupancy 255 128 0
+charlieboard set color transit 150,150,150
 ```
 
 **Color names**
@@ -61,20 +61,20 @@ charlieboard set color max_occupancy 255 128 0
 | Mode | Names |
 |------|--------|
 | vehicles | `stopped`, `incoming`, `transit` |
-| speed | `min_speed`, `max_speed`, `null_speed` |
-| occupancy | `min_occupancy`, `max_occupancy`, `null_occupancy` |
 
 **Color formats:** `#RRGGBB`, `R,G,B`, or `R G B` (0–255 per channel).
+
+Default `stopped` color is MTA 7 purple (`#B933AD`).
 
 ### Set route
 
 ```bash
-sudo charlieboard set route Green-B
+sudo charlieboard set route 7
 ```
 
-Valid routes: `Red`, `Blue`, `Orange`, `Green-All`, `Green-B`, `Green-C`, `Green-D`, `Green-E`.
+Valid routes: `7` (Flushing line).
 
-Route changes require restarting services (station maps and the MBTA stream filter are set at startup). The CLI restarts `mbta_display` and `mbta_monitor` automatically after saving. Use `sudo` if `systemctl restart` needs elevated permissions.
+Route changes require restarting services (station maps are set at startup). The CLI restarts `mbta_display` and `mbta_monitor` automatically after saving. Use `sudo` if `systemctl restart` needs elevated permissions.
 
 ### Custom .env path
 
@@ -87,10 +87,3 @@ charlieboard --env /path/to/.env show
 - Settings are stored in `.env`; the web UI reads the same file on page load (`GET /get_settings`).
 - Reload the browser after CLI changes to refresh the form.
 - The web UI does not display route (setup-only); saving from the web will not overwrite a CLI route change.
-
-## Related commands
-
-| Command | Purpose |
-|---------|---------|
-| `display_status` | System health and metrics |
-| `display_reboot` | Restart display + monitor services |

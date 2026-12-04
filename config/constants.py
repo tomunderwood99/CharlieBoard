@@ -1,5 +1,5 @@
 """
-Centralized constants for the MBTA LED Controller.
+Centralized constants for the MTA LED Controller.
 
 This module contains all magic numbers and configuration constants used throughout
 the application. Grouping them here makes the codebase easier to maintain and tune.
@@ -8,10 +8,6 @@ the application. Grouping them here makes the codebase easier to maintain and tu
 # =============================================================================
 # TIME CONSTANTS
 # =============================================================================
-
-# MBTA quiet hours (when train service is minimal/stopped)
-MBTA_QUIET_HOURS_START = 0   # 12:00 AM (midnight)
-MBTA_QUIET_HOURS_END = 6     # 6:00 AM
 
 # Default bedtime settings (when display turns off)
 DEFAULT_BEDTIME_START_HOUR = 22  # 10:00 PM
@@ -59,11 +55,11 @@ LED_GPIO_PIN = 18  # board.D18
 # Default fallback LED count (used when config unavailable)
 DEFAULT_LED_COUNT = 100
 
-# Color key LED count (LEDs at end of strip showing color legend)
-COLOR_KEY_LED_COUNT = 3
+# Color key LED count (Flushing PCB has no legend LEDs)
+COLOR_KEY_LED_COUNT = 0
 
-# LED count adjustment for 0-indexing (+1) and color key (+3)
-LED_COUNT_ADJUSTMENT = 4
+# LED count adjustment for 0-indexing (+1); color key is 0 on this board
+LED_COUNT_ADJUSTMENT = 1
 
 # =============================================================================
 # DISPLAY MODE CONSTANTS
@@ -75,32 +71,6 @@ RAINBOW_WHEEL_POSITIONS = 256
 RAINBOW_WHEEL_SEGMENT_1 = 85   # First color transition boundary
 RAINBOW_WHEEL_SEGMENT_2 = 170  # Second color transition boundary
 RAINBOW_WHEEL_MULTIPLIER = 3   # Color intensity multiplier
-
-# Speed mode
-# MBTA attributes.speed is meters/second when present; convert before display.
-MS_TO_MPH = 2.2369362921
-
-# Per-line color ceilings / spike caps (mph). Orange tops out higher than Red/Blue.
-LINE_MAX_SPEED_MPH = {
-    "Red": 50,
-    "Blue": 50,
-    "Orange": 55,
-    "Green-B": 50,
-    "Green-C": 50,
-    "Green-D": 50,
-    "Green-E": 50,
-}
-# Fallback when route is unknown (also used by legacy imports)
-MAX_VEHICLE_SPEED_MPH = 50
-
-# GPS speed-from-position estimator (SSE-driven Δt, not a poll interval)
-SPEED_ESTIMATE_MIN_DT_S = 2.0
-SPEED_ESTIMATE_MAX_DT_S = 45.0
-SPEED_EMA_ALPHA = 0.35
-SPEED_SPIKE_FACTOR = 1.25
-
-# Occupancy mode
-MAX_OCCUPANCY_PERCENTAGE = 100
 
 # =============================================================================
 # ERROR HANDLING CONSTANTS
@@ -127,22 +97,15 @@ ERROR_LOG_PREVIEW_LENGTH = 100    # Short error preview in logs
 HEALTH_LOG_FREQUENCY = 10
 
 # =============================================================================
-# SSE STREAM CONSTANTS
-# =============================================================================
-
-# Chunk size for SSE client (handles large reset events)
-SSE_CHUNK_SIZE = 65536  # 64KB
-
-# =============================================================================
 # HEALTH MONITORING CONSTANTS
 # =============================================================================
 
 # Timeout thresholds for health checks
 HEALTH_CHECK_API_TIMEOUT_MINUTES = 2      # Normal hours
 HEALTH_CHECK_LED_TIMEOUT_MINUTES = 2      # Normal hours
-HEALTH_CHECK_QUIET_HOURS_TIMEOUT_HOURS = 7  # Extended timeout during quiet hours
+HEALTH_CHECK_QUIET_HOURS_TIMEOUT_HOURS = 7  # Kept for health_monitor API compatibility
 
-# Time before vehicle data is considered stale during quiet hours
+# Time before vehicle data is considered stale (unused for overnight clear on 7)
 STALE_VEHICLE_DATA_SECONDS = 600  # 10 minutes
 
 # Health monitor check interval
@@ -243,9 +206,6 @@ LOG_FILE_BACKUP_COUNT_SMALL = 3
 # =============================================================================
 # WEB INTERFACE CONSTANTS
 # =============================================================================
-
-# Minimum length for a valid API key
-API_KEY_MIN_LENGTH = 32
 
 # Web server port
 WEB_SERVER_PORT = 8000

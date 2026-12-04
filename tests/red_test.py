@@ -13,17 +13,9 @@ def set_leds_to_red():
     
     # Configuration
     LED_PIN = board.D18  # GPIO pin 18
-    LED_COUNT = 47      # Adjust this to match your actual LED count
+    LED_COUNT = 44      # Flushing (7) line PCB: 44 station LEDs, no color key
 
-    # Each line has its own LED count:
-    # Red Line: 47 LEDs
-    # Blue Line: 27 LEDs
-    # Orange Line: 43 LEDs
-    # Green Line: 131 LEDs (combined, one color key)
-    #     - Green-B: 41 LEDs
-    #     - Green-C: 31 LEDs
-    #     - Green-D: 31 LEDs
-    #     - Green-E: 37 LEDs
+    # Flushing (7) line: 44 LEDs (22 stations × 2 directions)
     
     BRIGHTNESS = 1.0     # Full brightness
     

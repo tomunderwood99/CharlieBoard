@@ -6,7 +6,7 @@
 [![Hardware: Raspberry Pi](https://img.shields.io/badge/hardware-Raspberry%20Pi%20Zero%202W-C51A4A.svg)](https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/)
 [![Contributions Welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat)](https://github.com/tomunderwood99/CharlieBoard/issues)
 
-An open-source LED display system for the MBTA that runs on Raspberry Pi Zero 2W with WS2812B LEDs. Features real-time transit data visualization, web control interface, and geographically accurate station mapping. PCBs for the Red, Orange, and Blue line are live! Green line in progress :)
+An open-source LED display system for the MTA Flushing (7) line that runs on Raspberry Pi Zero 2W with WS2812B LEDs. Features real-time transit data visualization, web control interface, and geographically accurate station mapping. This branch targets the Flushing-line PCB.
 
 ![CharlieBoard Display](hardware/images/hardware_carousel.gif)
 
@@ -17,7 +17,7 @@ An open-source LED display system for the MBTA that runs on Raspberry Pi Zero 2W
 - WS2812B LED strip or custom PCB
 - WiFi (configured during pi setup)
 - SSH enabled (RPI Connect recommended)
-- [MBTA API key](https://api-v3.mbta.com/)
+- Network access to the public MTA subway GTFS-Realtime feed (no API key required)
 
 For hardware assembly instructions, see the [Hardware Assembly Guide](docs/hardware_assembly_guide.md).
 
@@ -42,7 +42,7 @@ chmod +x deployment/quick_start/setup_mbta_controller.sh
 sudo ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
-The setup script will prompt for your MBTA API key and various setting inputs. After completion, access the web interface at `http://your-hostname.local:8000` on your local network. Settings can be changed from the web interface or from the command line using the `charlieboard` command. See the [CLI reference](docs/cli.md) for details.
+The setup script configures the Flushing (7) route and display settings. No transit API key is required. After completion, access the web interface at `http://your-hostname.local:8000` on your local network. Settings can be changed from the web interface or from the command line using the `charlieboard` command. See the [CLI reference](docs/cli.md) for details.
 
 **Optional enhancement:** Set up a reverse proxy to access the web interface at `http://hostname.local` without the port number. See the [nginx reverse proxy setup guide](docs/nginx_reverse_proxy_setup.md).
 
@@ -50,7 +50,7 @@ The setup script will prompt for your MBTA API key and various setting inputs. A
 
 ## Features
 
-- **Real-time Transit Data**: Live vehicle positions, occupancy, and speed data
+- **Real-time Transit Data**: Live vehicle positions from the MTA 7/7X GTFS-Realtime feed
 - **Geographically Accurate**: Stations are marked on a real map
 - **Web Control Interface**: Remote control from any device on your network
 - **Customizable Display**: Adjustable brightness, colors, and display hours
@@ -116,10 +116,9 @@ This project was developed with the assistance of AI coding tools. All code has 
 
 ### Data Sources
 This project uses data from:
-- **MBTA and MassDOT** – Transit data via [MBTA V3 API](https://api-v3.mbta.com/)
-- **MassGIS** – Geographic and mapping data
+- **MTA / NYCT** – Transit data via the public [GTFS-Realtime subway feeds](https://api.mta.info/)
 
-All data is provided "as is" without warranties. This project is not affiliated with, endorsed by, or sponsored by MBTA, MassDOT, MassGIS, or the Commonwealth of Massachusetts.
+All data is provided "as is" without warranties. This project is not affiliated with, endorsed by, or sponsored by the MTA or NYCT.
 </details>
 
 ## Support
@@ -127,4 +126,4 @@ All data is provided "as is" without warranties. This project is not affiliated 
 - Check the [Operations and Troubleshooting Guide](docs/operations_and_troubleshooting.md)
 - Review logs: `sudo journalctl -u mbta_display -n 100`
 - Open an issue on GitHub with your Pi model, OS version, and error details
-- [MBTA V3 API Documentation](https://api-v3.mbta.com/) · [Raspberry Pi GPIO Pinout](https://pinout.xyz/) · [Adafruit NeoPixel Guide](https://learn.adafruit.com/adafruit-neopixel-uberguide)
+- [MTA Developer Resources](https://api.mta.info/) · [Raspberry Pi GPIO Pinout](https://pinout.xyz/) · [Adafruit NeoPixel Guide](https://learn.adafruit.com/adafruit-neopixel-uberguide)

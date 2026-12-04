@@ -1,5 +1,6 @@
 # Python virtual environment
 venv/
+.venv/
 env/
 ENV/
 mlc_env/
@@ -23,6 +24,7 @@ build/
 
 # Environment variables
 .env
+.env.bak
 .env.local
 .env.*.local
 
@@ -48,10 +50,6 @@ htmlcov/
 
 # Jupyter Notebook
 .ipynb_checkpoints
-
-# Preview files (Mac development)
-preview_wifi_interface.py
-wifi_config_preview.html 
 
 # KiCad temporary files
 *.000

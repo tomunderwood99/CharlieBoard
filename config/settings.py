@@ -134,8 +134,6 @@ class SettingsManager:
             
             # Handle save_error_data setting (for debugging problematic API responses)
             settings['save_error_data'] = get_env('SAVE_ERROR_DATA', self._default_settings['save_error_data'], bool)
-            
-            # Station tracking removed for stable version
 
             # Validate settings
             settings = validate_settings(settings, self._default_settings)

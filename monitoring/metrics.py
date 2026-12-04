@@ -2,13 +2,12 @@
 import time
 import logging
 import threading
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 from datetime import datetime, timedelta
 from collections import deque
 import json
 import os
 import fcntl  # For file locking
-from dotenv import load_dotenv
 from config.bedtime import is_mbta_quiet_hours
 from config.constants import (
     API_LATENCY_HISTORY_SIZE,

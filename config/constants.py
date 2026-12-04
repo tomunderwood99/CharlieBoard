@@ -120,13 +120,6 @@ ERROR_DATA_PREVIEW_LENGTH = 500   # Full error data preview
 ERROR_LOG_PREVIEW_LENGTH = 100    # Short error preview in logs
 
 # =============================================================================
-# LOGGING BEHAVIOR CONSTANTS
-# =============================================================================
-
-# How often to log health status (every N events)
-HEALTH_LOG_FREQUENCY = 10
-
-# =============================================================================
 # SSE STREAM CONSTANTS
 # =============================================================================
 
@@ -193,6 +186,21 @@ NETWORK_REQUEST_TIMEOUT_SECONDS = 5
 WIFI_INTERFACE_DOWN_WAIT_SECONDS = 1
 WIFI_INTERFACE_UP_WAIT_SECONDS = 5
 WIFI_RECONNECTION_WAIT_SECONDS = 5
+
+# Wi-Fi profile protection (monitoring/wifi_recovery.py)
+# A saved Wi-Fi profile is only ever eligible for deletion if it has never been
+# seen working AND we have been observing it for at least this long. This keeps
+# an ISP outage (profile worked yesterday) or an upgrade that happens mid-outage
+# (no history yet) from ever wiping the user's home network.
+WIFI_PROFILE_MIN_OBSERVED_HOURS = 24
+
+# How often the health monitor records "this connection reached the Internet".
+# Throttled so we don't rewrite the state file every 30 s health check.
+WIFI_HISTORY_WRITE_INTERVAL_SECONDS = 600
+
+# Ping settings used to tell "router reachable, ISP down" from "link is broken".
+GATEWAY_PING_COUNT = 2
+GATEWAY_PING_TIMEOUT_SECONDS = 2
 
 # =============================================================================
 # REBOOT PROTECTION CONSTANTS

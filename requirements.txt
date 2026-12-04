@@ -1,7 +1,6 @@
 # MBTA LED Controller - Python Dependencies
 # Install all dependencies: pip install -r requirements.txt
 # Or use setup.py: pip install -e .
-# In my applications, I use setup.py to install the dependencies.
 
 # Web Interface
 Flask>=2.0.0
@@ -19,8 +18,4 @@ adafruit-blinka>=6.0.0
 adafruit-circuitpython-neopixel>=6.0.0
 board>=1.0
 RPi.GPIO
-
-# Timezone Support
-pytz>=2021.1
-
 

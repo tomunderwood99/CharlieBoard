@@ -13,7 +13,6 @@ from config.settings import SettingsManager
 from config.validation import DEFAULT_SETTINGS
 from monitoring.metrics import SystemMetrics
 from monitoring.system_utils import format_uptime
-from config.station_id_maps import station_id_maps
 from config.constants import API_KEY_MIN_LENGTH, WEB_SERVER_PORT
 import logging
 from datetime import datetime
@@ -61,14 +60,11 @@ def get_metrics():
         logger.error(f"Failed to get metrics: {e}")
         return jsonify({'error': str(e)}), 500
 
-# Station tracking endpoints removed for stable version
-
 @app.route('/system_status')
 def get_system_status():
     """Get system status for web interface display."""
     try:
         health_status = metrics.get_health_status()
-        performance_metrics = metrics.get_performance_metrics()
         
         # Format uptimes for display using shared utility
         session_uptime_str = format_uptime(health_status.get('session_uptime_seconds', 0))
@@ -143,8 +139,7 @@ def index():
         if 'MBTA_API_KEY' in template_settings:
             template_settings['MBTA_API_KEY'] = '********' if template_settings['MBTA_API_KEY'] else ''
             
-        # Update the template settings to include the rainbow mode and display mode
-        template_settings['RAINBOW_MODE'] = settings.get('rainbow_mode', 'off')
+        # Update the template settings to include the display mode and debugger options
         template_settings['DISPLAY_MODE'] = settings.get('display_mode', 'vehicles')
         template_settings['SHOW_DEBUGGER_OPTIONS'] = settings.get('show_debugger_options', False)
         
@@ -153,8 +148,6 @@ def index():
         logger.error(f"Error loading settings for index page: {e}", exc_info=True)
         # Create a minimal default settings dict from DEFAULT_SETTINGS (converted to uppercase keys)
         default_settings = {k.upper(): v for k, v in DEFAULT_SETTINGS.items()}
-        # Add any additional template-specific defaults
-        default_settings['RAINBOW_MODE'] = 'off'
         return render_template('index.html', settings=default_settings)
 
 @app.route('/save_settings', methods=['POST'])
@@ -190,7 +183,7 @@ def save_settings_route():
         settings_manager.save_settings(storage_settings)
         
         # Force reload to ensure the new settings are immediately available
-        # This prevents caching issues with python-decouple
+        # This prevents stale values from a previously loaded .env (see load_dotenv override in SettingsManager)
         settings_manager.force_reload()
         
         return jsonify(message='Settings saved!')

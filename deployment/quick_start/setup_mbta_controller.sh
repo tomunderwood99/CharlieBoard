@@ -724,8 +724,10 @@ echo -e "  ${BLUE}$VENV_PATH/bin/python3 $PROJECT_DIR/runtime/status_check.py${N
 # credentials and reboots. The helper's service is `Before=network-online.target`
 # and CharlieBoard's services are `After=network-online.target`, so boot-time
 # ordering is automatic — no edits to the mbta_*.service files are required.
-# At runtime, if WiFi is lost long enough that mbta_monitor.service reboots
-# the Pi, the helper picks up again on the next boot.
+# At runtime, if the local WiFi link is lost long enough that
+# mbta_monitor.service reboots the Pi, the helper picks up again on the next
+# boot. An ISP outage (router up, Internet down) does NOT trigger a reboot, and
+# a saved network that has ever worked is never deleted.
 
 if [ "$INSTALL_WIFI_HELPER" = true ]; then
     print_header "Headless WiFi Helper Installation"

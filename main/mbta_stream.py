@@ -8,12 +8,12 @@ project_root = os.path.dirname(current_dir)
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+import glob
 import sseclient
 import json
 import requests
 import time
 import threading
-from typing import Dict, Any
 from datetime import datetime
 import logging
 from logging.handlers import RotatingFileHandler
@@ -30,7 +30,6 @@ from config.constants import (
     ERROR_FILE_MAX_AGE_DAYS,
     ERROR_DATA_PREVIEW_LENGTH,
     ERROR_LOG_PREVIEW_LENGTH,
-    HEALTH_LOG_FREQUENCY,
     SSE_CHUNK_SIZE,
     COLOR_KEY_LED_COUNT,
     HEALTH_CHECK_INTERVAL_SECONDS,
@@ -239,7 +238,6 @@ class MBTAStream:
             max_age_days: Maximum age of error files to keep (default: 7 days)
         """
         try:
-            import glob
             cutoff_time = time.time() - (max_age_days * 24 * 60 * 60)
             
             cleaned_count = 0
@@ -319,7 +317,7 @@ class MBTAStream:
         except requests.exceptions.RequestException as e:
             logger.error(f"Error getting initial state: {e}")
     
-    def handle_event(self, event, event_count: int = 0) -> None:
+    def handle_event(self, event) -> None:
         """Handle different types of SSE events with robust error handling."""
         # Skip events with no data or invalid event types
         if not event or not hasattr(event, 'event') or not hasattr(event, 'data'):
@@ -349,14 +347,6 @@ class MBTAStream:
             
             # Record successful data reception from SSE stream after successful JSON parsing
             self.metrics.record_stream_activity()
-            
-            # Check if this is vehicle data (not stop data) to track vehicle updates
-            is_vehicle_data = False
-            if isinstance(data, dict) and data.get('type') == 'vehicle':
-                is_vehicle_data = True
-            elif isinstance(data, list):
-                # For reset events, check if list contains vehicle data
-                is_vehicle_data = any(isinstance(item, dict) and item.get('type') == 'vehicle' for item in data)
             
             if event_type == "reset":
                 # Clear display and process all vehicles
@@ -587,10 +577,7 @@ class MBTAStream:
                 
                 # The SSE client's event loop blocks while waiting for new events from the MBTA API stream
                 # loop is only exited when the stream is stopped by the user or a network error occurs
-                event_count = 0
                 for event in messages:
-                    event_count += 1
-                    
                     # Record that we received an event from the SSE stream
                     # This keeps connection health tracking updated even if events are empty/unknown
                     # Note: sseclient doesn't expose actual keep-alive comment lines (": keep-alive"),
@@ -604,10 +591,7 @@ class MBTAStream:
                         self.settings = new_settings
                         self.initialize_state()  # Refresh display state with new settings
                     
-                    self.handle_event(event, event_count)
-                
-                if event_count % HEALTH_LOG_FREQUENCY == 0:
-                    health_status = self.metrics.get_health_status()
+                    self.handle_event(event)
                     
             except KeyboardInterrupt:
                 logger.info("\nStream stopped by user")

@@ -24,6 +24,7 @@ from config.constants import (
     REBOOT_WINDOW_HOURS,
     DEFAULT_LED_COUNT,
     LED_COUNT_ADJUSTMENT,
+    LED_GPIO_PIN,
     SAFE_MODE_BRIGHTNESS,
     SAFE_MODE_COLOR,
     SAFE_MODE_REFRESH_INTERVAL_SECONDS,
@@ -143,7 +144,7 @@ def set_leds_blue_fallback() -> None:
         logger.info(f"Setting {led_count} LEDs to blue (safe mode indicator)")
         
         pixels = neopixel.NeoPixel(
-            board.D18,
+            getattr(board, f"D{LED_GPIO_PIN}"),
             led_count,
             brightness=SAFE_MODE_BRIGHTNESS,  # User-scale; hardware level set by BRIGHTNESS_MULTIPLIER
             auto_write=False,

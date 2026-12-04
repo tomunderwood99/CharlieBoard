@@ -6,6 +6,7 @@ from config.constants import (
     NETWORK_DISCONNECTED_COLOR,
     NETWORK_RECONNECTING_COLOR,
     LED_OFF,
+    LED_GPIO_PIN,
     BRIGHTNESS_MIN,
     BRIGHTNESS_MAX,
     BRIGHTNESS_MULTIPLIER,
@@ -44,7 +45,7 @@ class LEDController:
         
         # Initialize the LED strip
         self.pixels = neopixel.NeoPixel(
-            board.D18,  # GPIO pin
+            getattr(board, f"D{LED_GPIO_PIN}"),  # GPIO pin (see LED_GPIO_PIN in constants)
             self.total_leds,
             brightness=self._hardware_brightness(brightness),
             auto_write=False,

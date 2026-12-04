@@ -28,7 +28,13 @@ we fall back to `ip link set wlan0 down/up` (the modern, default-installed
 replacement for `ifconfig`, which lives in `net-tools` and is not on
 minimal Trixie images).
 
-Escalation path when WiFi cannot be restored in-process:
+Connectivity is judged by monitoring/connectivity.py: public (non-MBTA) probe
+URLs for "is the Internet reachable" and a ping of the default gateway for "is
+the router reachable". If the router answers but the Internet does not, the
+outage is upstream (ISP / neighborhood). Nothing on the Pi can fix that, so we
+skip the interface bounce and the health monitor does not reboot (see below).
+
+Escalation path when WiFi cannot be restored in-process (router unreachable):
 
   in-process reconnect attempts (here, NETWORK_MAX_RETRIES of nmcli /
   `ip link` bounces, see _attempt_reconnect below)
@@ -36,13 +42,15 @@ Escalation path when WiFi cannot be restored in-process:
        ▼
   monitoring/health_monitor.py keeps polling /health; once the system has
   been unhealthy past UNHEALTHY_REBOOT_THRESHOLD_MINUTES (or the consecutive-
-  failure threshold) outside MBTA quiet hours, it issues `shutdown -r now`.
-  If the helper is installed AND wlan0 is associated to a Wi-Fi network
-  that has no Internet reachability (a "blackholed" association — bad
-  upstream link, captive portal, etc.), the health monitor first deletes
-  the active NM connection so the helper is guaranteed to surface its
-  captive portal on next boot instead of silently re-associating to the
-  same blackholed network and rebooting again.
+  failure threshold) outside MBTA quiet hours, it asks
+  monitoring/wifi_recovery.decide_recovery() what to do:
+    - router reachable, Internet down (upstream outage) -> keep waiting.
+    - router unreachable / unknown, or Internet fine    -> `shutdown -r now`.
+    - Only if the router is reachable, the Internet is down, the helper is
+      installed AND the active network has NEVER reached the Internet in
+      WIFI_PROFILE_MIN_OBSERVED_HOURS of observation (captive portal, wrong
+      upstream) does it delete that NM profile before rebooting. A network
+      that has worked before is never deleted.
        │
        ▼
   Next boot: if the headless_wifi_helper is installed alongside CharlieBoard
@@ -65,9 +73,9 @@ import subprocess
 import time
 import logging
 import threading
-import requests
 from typing import Optional, Callable
-from datetime import datetime, timedelta
+from datetime import datetime
+from monitoring.connectivity import WIFI_IFACE, gateway_reachable, internet_reachable, setup_portal_active
 from config.constants import (
     NETWORK_MAX_RETRIES,
     NETWORK_CHECK_INTERVAL_SECONDS,
@@ -78,10 +86,6 @@ from config.constants import (
 )
 
 logger = logging.getLogger(__name__)
-
-# Wi-Fi interface we manage. Hard-coded because the rest of the system
-# (helper, NM auto-config on the Pi Zero 2W) is also wlan0-specific.
-WIFI_IFACE = "wlan0"
 
 
 def _network_manager_active() -> bool:
@@ -141,12 +145,10 @@ class NetworkMonitor:
         Returns:
             bool: True if connected
         """
-        try:
-            # Try to reach a reliable endpoint
-            response = requests.get("https://api-v3.mbta.com/", timeout=NETWORK_REQUEST_TIMEOUT_SECONDS)
-            return response.status_code == 200
-        except Exception:
-            return False
+        # Probe public connectivity-check endpoints, NOT the MBTA API: an MBTA
+        # outage (or a non-200 from it) must not be mistaken for Wi-Fi being
+        # down and trigger pointless interface bounces.
+        return internet_reachable()
 
     def _bounce_wifi_via_nmcli(self) -> bool:
         """Cycle wlan0 by asking NetworkManager to disconnect/reconnect it.
@@ -233,6 +235,23 @@ class NetworkMonitor:
             bool: True if reconnection successful (verified by re-checking
             connectivity to the MBTA endpoint).
         """
+        # While the helper's setup portal (access point) is up there is no
+        # client link to repair, and `nmcli device disconnect` would tear the
+        # portal down under whoever is using it.
+        if setup_portal_active():
+            logger.info("headless_wifi_helper setup/recovery is in progress; skipping Wi-Fi bounce.")
+            return False
+
+        # If the router still answers, the outage is upstream of us (ISP /
+        # neighborhood). Bouncing the interface cannot fix that and only
+        # delays recovery, so skip it and let the retry loop idle.
+        if gateway_reachable() is True:
+            logger.info(
+                "Router is reachable but the Internet is not (upstream outage); "
+                "skipping Wi-Fi bounce."
+            )
+            return False
+
         if self._uses_network_manager is None:
             self._uses_network_manager = _network_manager_active()
             logger.info(

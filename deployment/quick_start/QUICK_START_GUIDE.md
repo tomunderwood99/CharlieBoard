@@ -109,9 +109,12 @@ When `--with-wifi-helper` is selected, the MBTA API key prompt becomes optional 
 
 ### Runtime behavior
 
-If WiFi is lost while CharlieBoard is running, `monitoring/network_monitor.py` first tries to bounce `wlan0` in-process via `nmcli device disconnect/connect` (or `ip link` on non-NetworkManager systems). If that fails, `monitoring/health_monitor.py` will eventually reboot the Pi (the same path it already uses for unhealthy systems), and on the next boot the helper detects the missing WiFi and brings up the captive portal automatically.
+If WiFi is lost while CharlieBoard is running, the monitors first work out *where* the problem is by pinging your router and probing public (non-MBTA) endpoints (`monitoring/connectivity.py`):
 
-The health monitor additionally guards against an "associated-but-blackholed" reboot loop: if `wlan0` is associated to a known SSID but no public Internet probe is reachable (bad upstream link, captive portal we can't authenticate against, ISP outage on that SSID), the monitor deletes the active NM connection just before rebooting. On the next boot the helper sees no STA association and opens the captive portal at `http://192.168.4.1` so you can pick a different network — instead of the Pi silently re-associating to the same dead SSID and rebooting again. The probe deliberately avoids the MBTA API, so an MBTA-side outage will *not* cause us to wipe your WiFi config. This safety net only activates when `wifi_configurator.service` is installed; without the helper, the connection profile is preserved across reboots.
+- **Router answers, Internet does not (ISP or neighborhood outage):** nothing the Pi does can fix this, so it does **not** bounce WiFi, reboot, or touch your saved network. The LEDs show the disconnected status and the Pi simply keeps polling until the Internet returns.
+- **Router does not answer (local WiFi fault):** `monitoring/network_monitor.py` tries to bounce `wlan0` in-process via `nmcli device disconnect/connect` (or `ip link` on non-NetworkManager systems). If that fails, `monitoring/health_monitor.py` eventually reboots the Pi.
+
+Your saved WiFi network is **never deleted if it has ever reached the Internet**. The only exception is a network that has *never* worked (for example a captive portal or a wrong upstream link) after at least 24 hours of observation (`WIFI_PROFILE_MIN_OBSERVED_HOURS`), with the router reachable and the helper installed. In that case the health monitor deletes it just before rebooting so the helper opens the captive portal at `http://192.168.4.1` and you can pick a different network. History is kept in `logs/wifi_history.json`; deleting that file only makes the Pi *more* cautious. The decision logic lives in `monitoring/wifi_recovery.py` (`decide_recovery`) and is unit tested.
 
 ### Diagnostics
 
@@ -208,7 +211,7 @@ For detailed troubleshooting, see [Operations & Troubleshooting](../../docs/oper
 - python3, python3-pip, python3-venv, python3-dev, git
 
 ### Python Packages (in venv)
-- Flask, requests, sseclient, rpi-ws281x, adafruit-blinka, adafruit-circuitpython-neopixel, pytz
+- Flask, requests, sseclient, rpi-ws281x, adafruit-blinka, adafruit-circuitpython-neopixel
 
 ### Systemd Services
 - `mbta_display.service` - Main display and web interface

@@ -19,7 +19,6 @@ setup(
         "adafruit-blinka>=6.0.0",
         "adafruit-circuitpython-neopixel>=6.0.0",
         "board>=1.0",
-        "pytz>=2021.1",
         "RPi.GPIO",
     ],
 ) 

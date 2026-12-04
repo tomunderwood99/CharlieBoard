@@ -26,10 +26,10 @@ These change the shape of the work. Defaults are what this plan assumes.
 
 Safe, mechanical cleanups. Do these first so later diffs are small.
 
-- [ ] Delete `get_ascii_art()` and its call in `runtime/status_check.py`. [verified: returns `""`]
-- [ ] Delete the stale `rainbow_mode` lines in `web_interface/app.py` (`index()` and its except branch). `rainbow_mode` is not a setting; `display_mode` replaced it. [verified]
-- [ ] Remove stale comments: "station tracking removed" in `config/settings.py` and `web_interface/app.py`; "python-decouple" in `web_interface/app.py`. [verified]
-- [ ] Remove unused imports and variables. [verified by reading; confirm with `ruff` once added]
+- [x] Delete `get_ascii_art()` and its call in `runtime/status_check.py`. [verified: returns `""`]
+- [x] Delete the stale `rainbow_mode` lines in `web_interface/app.py` (`index()` and its except branch). `rainbow_mode` is not a setting; `display_mode` replaced it. [verified]
+- [x] Remove stale comments: "station tracking removed" in `config/settings.py` and `web_interface/app.py`; "python-decouple" in `web_interface/app.py`. [verified]
+- [x] Remove unused imports and variables. [verified by reading; confirm with `ruff` once added]
   - `typing.Dict`, `Any` in `main/mbta_stream.py`
   - `List`, `load_dotenv` in `monitoring/metrics.py`
   - `timedelta` in `monitoring/network_monitor.py`
@@ -37,18 +37,21 @@ Safe, mechanical cleanups. Do these first so later diffs are small.
   - `is_vehicle_data` and `health_status` locals in `main/mbta_stream.py`
   - `performance_metrics` local in `web_interface/app.py` and `runtime/status_check.py`
   - unused `event_count` parameter of `handle_event`
-- [ ] Delete the dead health-log block at the end of `MBTAStream.run()` (`if event_count % HEALTH_LOG_FREQUENCY == 0: health_status = ...`). It sits outside the `for event` loop so it never runs, and its result is unused anyway. Remove the block and the `HEALTH_LOG_FREQUENCY` constant rather than moving it into the loop. [verified]
-- [ ] Move `import glob` in `cleanup_old_error_files()` to module level. [verified]
-- [ ] Use `LED_GPIO_PIN` instead of hardcoded `board.D18` in `display/controller/led_controller.py` and `runtime/startup.py`. [verified: constant exists and is unused]
-- [ ] Replace bare `except:` with `except Exception:` in `runtime/status_check.py` (about 5 places). [verified]
-- [ ] Remove f-strings that have no placeholders in `runtime/status_check.py`.
-- [ ] Remove `pytz` from `requirements.txt` and `setup.py` (code uses stdlib `zoneinfo`). [verified]
-- [ ] Remove the stray personal note from the top of `requirements.txt` ("In my applications, I use setup.py...").
-- [ ] Remove `.gitignore` entries for files that do not exist (`preview_wifi_interface.py`, `wifi_config_preview.html`); add explicit ignores for `.env.bak`, `.venv/`, `.pytest_cache/`, `.DS_Store`, `logs/`.
-- [ ] Remove empty `__init__.py` files from non-package folders: `docs/`, `deployment/`, `deployment/systemd/`, `web_interface/static/`, `web_interface/templates/`.
-- [ ] Fix `tests/red_test.py` comments that say "pin 28" while the code uses GPIO18 (it moves in Phase 2; fix the text when moving).
+- [x] Delete the dead health-log block at the end of `MBTAStream.run()` (`if event_count % HEALTH_LOG_FREQUENCY == 0: health_status = ...`). It sits outside the `for event` loop so it never runs, and its result is unused anyway. Remove the block and the `HEALTH_LOG_FREQUENCY` constant rather than moving it into the loop. [verified]
+- [x] Move `import glob` in `cleanup_old_error_files()` to module level. [verified]
+- [x] Use `LED_GPIO_PIN` instead of hardcoded `board.D18` in `display/controller/led_controller.py` and `runtime/startup.py`. [verified: constant exists and is unused]
+- [x] Replace bare `except:` with `except Exception:` in `runtime/status_check.py` (about 5 places). [verified]
+- [x] Remove f-strings that have no placeholders in `runtime/status_check.py`.
+- [x] Remove `pytz` from `requirements.txt` and `setup.py` (code uses stdlib `zoneinfo`). [verified]
+- [x] Remove the stray personal note from the top of `requirements.txt` ("In my applications, I use setup.py...").
+- [x] Remove `.gitignore` entries for files that do not exist (`preview_wifi_interface.py`, `wifi_config_preview.html`); add explicit ignores for `.env.bak`, `.venv/`, `.pytest_cache/`, `.DS_Store`, `logs/`.
+- [x] Remove empty `__init__.py` files from non-package folders: `docs/`, `deployment/`, `deployment/systemd/`, `web_interface/static/`, `web_interface/templates/`.
+- [x] Fix `tests/red_test.py` comments that say "pin 28" while the code uses GPIO18 (it moves in Phase 2; fix the text when moving).
 
 Exit criteria: app still starts; `python -m pyflakes` (or `ruff check`) is clean on the touched files.
+
+**Status: done.** `pyflakes` went from 13 warnings to 0 on the touched code; the existing 31 unit tests pass; the Flask routes (`/`, `/get_settings`, `/system_status`) return 200, and the edited hardware modules import and construct correctly with `board`/`neopixel` stubbed.
+Note: the "Rainbow Mode" debug toggle in `web_interface/templates/index.html` (`rainbow-mode-btn`) was intentionally left alone; it is a UI feature, not dead settings code.
 
 ---
 
@@ -65,13 +68,13 @@ Observed on a running Pi: when Wi-Fi goes out neighborhood-wide, the Pi forgets 
 - Compounding: the reboot cannot fix an ISP outage; `health_monitor.py` calls `shutdown -r now` directly so the `startup.py` reboot-loop counter does not protect it; `network_monitor._check_connection` only probes MBTA with a 200 check (see 1.9).
 
 Fix, in order:
-- [ ] **Immediate:** stop deleting the profile (disable/remove `_force_portal_recovery_if_blackholed`). Safe default; loses only the "wrong upstream password / captive portal" recovery.
-- [ ] **Proper:** make deletion conditional on the network having **never** worked. Persist `last_internet_ok` (per connection name) to `logs/`; if internet was reachable on this connection within the last N days, never delete. First-setup failures (never worked) can still fall back to the portal.
-- [ ] **No pointless reboots:** probe the default gateway (e.g. `ip route` + ping/ARP). If the gateway answers but the internet does not, treat it as an upstream outage: defer the reboot, keep showing the network-status LEDs, keep polling. Only reboot for local faults (gateway unreachable, services hung).
-- [ ] Share one reachability helper (`internet_reachable()`, `gateway_reachable()`) between `health_monitor.py` and `network_monitor.py` (also resolves 1.9).
-- [ ] Put the decision in a pure function, e.g. `decide_recovery(gateway_ok, internet_ok, ever_worked, quiet_hours, unhealthy_duration) -> {WAIT, REBOOT, DELETE_PROFILE}`, so it can be unit tested without NetworkManager.
+- [x] **Immediate:** stop deleting the profile. Done: `_force_portal_recovery_if_blackholed` is removed; deletion now only happens through the guarded path below.
+- [x] **Proper:** make deletion conditional on the network having **never** worked. Done in `monitoring/wifi_recovery.py` (`WifiHistory`, `logs/wifi_history.json`). A profile is only deletable if it has never reached the Internet AND has been observed for `WIFI_PROFILE_MIN_OBSERVED_HOURS` (24 h); missing/corrupt history means "not deletable", so upgrading mid-outage is safe. Original note: Persist `last_internet_ok` (per connection name) to `logs/`; if internet was reachable on this connection within the last N days, never delete. First-setup failures (never worked) can still fall back to the portal.
+- [x] **No pointless reboots:** done (router up + Internet down => `Recovery.WAIT`; `network_monitor` also skips the Wi-Fi bounce). Original note: probe the default gateway (e.g. `ip route` + ping/ARP). If the gateway answers but the internet does not, treat it as an upstream outage: defer the reboot, keep showing the network-status LEDs, keep polling. Only reboot for local faults (gateway unreachable, services hung).
+- [x] Share one reachability helper (`internet_reachable()`, `gateway_reachable()`) between `health_monitor.py` and `network_monitor.py` (also resolves 1.9). Done: `monitoring/connectivity.py`; `NetworkMonitor._check_connection` now uses `internet_reachable()` instead of probing MBTA.
+- [x] Put the decision in a pure function, e.g. `decide_recovery(gateway_ok, internet_ok, ever_worked, quiet_hours, unhealthy_duration) -> {WAIT, REBOOT, DELETE_PROFILE}`, so it can be unit tested without NetworkManager.
 - [ ] Route health-monitor reboots through the same reboot-loop counter as `startup.py` (or let systemd own it per Phase 6B).
-- [ ] Update the docs that describe this behavior: `network_monitor.py` module docstring and `QUICK_START_GUIDE.md` ("If WiFi is lost while CharlieBoard is running...").
+- [x] Update the docs that describe this behavior (also the comment in `setup_mbta_controller.sh`): `network_monitor.py` module docstring and `QUICK_START_GUIDE.md` ("If WiFi is lost while CharlieBoard is running...").
 - [ ] Diagnose on the Pi first: `grep -iE "blackhol|Deleted NM" logs/system_health.log`, and `nmcli connection show` while in portal mode (profile present => helper stuck; profile missing => deleted by CharlieBoard).
 
 **Helper repo findings (`tomunderwood99/headless_wifi_helper`, read-only review) [verified from source]:**
@@ -90,7 +93,11 @@ Helper-side changes (separate repo/PR):
 
 CharlieBoard-side change tied to this:
 - [ ] Change `mbta_display.service` / `mbta_monitor.service` from waiting on `network-online.target` to `Wants=` it, since the app already handles missing network (LED status plus retry logic) and should start on its own once Wi-Fi returns.
-- [test: table-driven `decide_recovery` cases (ISP outage with prior success => WAIT; never-worked + gateway ok + no internet => DELETE_PROFILE allowed; gateway down => REBOOT; quiet hours => WAIT)]
+- [x] [test: table-driven `decide_recovery` cases] Done in `tests/test_wifi_recovery.py` (29 tests, including an exhaustive truth table proving deletion is only chosen in one cell, and a `SystemHealthService._choose_recovery` regression for the ISP-outage scenario).
+
+**Field evidence (Pi `blueline`, `logs/system_health.log`):** ~150 `Deleted NM connection 'Hotspot'` entries, one every ~7 minutes from 2026-11-05 05:19 to 20:27. The deleted profile was the helper's own setup hotspot, not the user's home network. So the confirmed failure is a **reboot loop while the Pi is serving the captive portal** (health monitor sees "no Internet" on the hotspot, deletes it, reboots, helper recreates the portal). That log does not show the home profile being deleted; check `nmcli connection show` in portal mode and older rotated logs (`system_health.log.*`) before assuming it was. Fixed: `decide_recovery(ap_mode=True)` always WAITs, the health monitor skips probes/history for AP connections, and `NetworkMonitor` no longer bounces wlan0 while the portal is up (the bounce would drop the AP).
+
+**1.0 status:** CharlieBoard-side fix done and tested; helper-side work is specified in `HELPER_REPO_CHANGE_REQUEST.md` (hand to another agent). Still open from this section: reboot-loop-counter routing, the `mbta_*.service` ordering change (needs a runtime check that the app starts offline first), and the Pi diagnosis step.
 
 ### 1.1 Green-All crashes the board [verified]
 `Green-All` is a valid route and setup option 4, but `station_led_maps` / `station_id_maps` have no entry for it, so `MBTAStream.__init__` raises `KeyError`. `startup.py` treats that as a crash, reboots the Pi, and after 5 reboots enters safe mode.

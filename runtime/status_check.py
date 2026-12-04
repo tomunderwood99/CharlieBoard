@@ -33,10 +33,6 @@ from config.constants import (
 )
 
 
-def get_ascii_art():
-    """Return the specified ASCII art."""
-    return ""
-
 def get_system_status():
     """Get current system status from metrics file directly."""
     try:
@@ -62,7 +58,6 @@ def get_system_status():
         
         # Extract relevant information
         health_status = metrics_data.get('health', {})
-        performance_metrics = metrics_data.get('performance', {})
         
         # Get current settings from .env file
         current_mode = 'unknown'
@@ -81,7 +76,7 @@ def get_system_status():
                         if line.startswith('DISPLAY_MODE='):
                             current_mode = line.split('=', 1)[1].strip('"\'')
                             break
-            except:
+            except Exception:
                 pass
         
         return {
@@ -113,8 +108,6 @@ def get_system_status():
 
 def print_status():
     """Print the complete status information."""
-    # Print ASCII art first
-    print(get_ascii_art())
     print()
     
     # Get system status
@@ -135,7 +128,7 @@ def print_status():
     # Check for stale metrics and warn user
     if status.get('metrics_stale', False):
         print(f"⚠️  WARNING: Metrics file is stale ({status.get('metrics_age_seconds', 0)}s old)")
-        print(f"⚠️  Display controller may not be running. Data below may be outdated.")
+        print("⚠️  Display controller may not be running. Data below may be outdated.")
         print()
     
     # Print health status
@@ -178,7 +171,7 @@ def print_status():
             memory_status = "✅"
         print(f"{memory_icon} Memory: {memory.get('used_mb', 'N/A')}MB / {memory.get('total_mb', 'N/A')}MB ({percent}%) {memory_status}")
     else:
-        print(f"💾 Memory: Not available")
+        print("💾 Memory: Not available")
     
     # CPU temperature
     temp = status.get('cpu_temperature')
@@ -193,7 +186,7 @@ def print_status():
             temp_status = "✅"
         print(f"{temp_icon} CPU Temperature: {temp}°C {temp_status}")
     else:
-        print(f"🌡️  CPU Temperature: Not available")
+        print("🌡️  CPU Temperature: Not available")
     
     # Print timestamps section
     print()
@@ -206,7 +199,7 @@ def print_status():
             led_timestamp = datetime.fromisoformat(status['last_led_update'].replace('Z', '+00:00'))
             formatted_led_time = led_timestamp.strftime('%Y-%m-%d %H:%M:%S')
             print(f"🔄 Last LED Update: {formatted_led_time}")
-        except:
+        except Exception:
             # Fallback to original format if parsing fails
             print(f"🔄 Last LED Update: {status['last_led_update']}")
     
@@ -219,14 +212,14 @@ def print_status():
         try:
             session_start = datetime.fromisoformat(status['session_start_time'].replace('Z', '+00:00'))
             print(f"🔄 Session Started: {session_start.strftime('%Y-%m-%d %H:%M:%S')}")
-        except:
+        except Exception:
             pass
     
     if status.get('first_start_time') != 'unknown':
         try:
             first_start = datetime.fromisoformat(status['first_start_time'].replace('Z', '+00:00'))
             print(f"🚀 First Deployed: {first_start.strftime('%Y-%m-%d %H:%M:%S')}")
-        except:
+        except Exception:
             pass
     
     print()

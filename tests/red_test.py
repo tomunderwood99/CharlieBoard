@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Simple script to turn all LEDs attached to pin 28 to red.
+Simple script to turn all LEDs attached to GPIO pin 18 (board.D18) to red.
 This script can be run independently to test LED functionality.
 """
 
@@ -9,7 +9,7 @@ import neopixel
 import time
 
 def set_leds_to_red():
-    """Turn all LEDs on pin 28 to red color."""
+    """Turn all LEDs on GPIO pin 18 to red color."""
     
     # Configuration
     LED_PIN = board.D18  # GPIO pin 18
@@ -29,7 +29,7 @@ def set_leds_to_red():
     
     try:
         # Initialize the LED strip
-        print(f"Initializing {LED_COUNT} LEDs on pin 28...")
+        print(f"Initializing {LED_COUNT} LEDs on GPIO pin 18...")
         pixels = neopixel.NeoPixel(
             LED_PIN,
             LED_COUNT,

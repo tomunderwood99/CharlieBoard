@@ -11,6 +11,7 @@ if project_root not in sys.path:
 from flask import Flask, request, jsonify, render_template
 from config.settings import SettingsManager
 from config.validation import DEFAULT_SETTINGS
+from config.reload_signal import notify_settings_changed
 from monitoring.metrics import SystemMetrics
 from monitoring.system_utils import format_uptime
 from config.constants import API_KEY_MIN_LENGTH, WEB_SERVER_PORT
@@ -185,6 +186,10 @@ def save_settings_route():
         # Force reload to ensure the new settings are immediately available
         # This prevents stale values from a previously loaded .env (see load_dotenv override in SettingsManager)
         settings_manager.force_reload()
+        
+        # Ask the display process to refresh the board now instead of waiting
+        # for its next stream event. Harmless if it cannot be signalled.
+        notify_settings_changed()
         
         return jsonify(message='Settings saved!')
     except Exception as e:

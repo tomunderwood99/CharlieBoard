@@ -8,7 +8,9 @@ project_root = os.path.dirname(current_dir)
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+import atexit
 import glob
+import signal
 import sseclient
 import json
 import requests
@@ -21,6 +23,7 @@ from logging.handlers import RotatingFileHandler
 from display.controller.led_controller import LEDController
 from display.mode_manager import ModeManager
 from config.settings import SettingsManager
+from config.reload_signal import RELOAD_SIGNAL, remove_pid_file, write_pid_file
 from config.station_led_maps import station_led_maps
 from config.station_id_maps import station_id_maps
 from config.validation import validate_vehicle_data
@@ -69,6 +72,12 @@ logger = logging.getLogger(__name__)
 # Set specific loggers to reduce noise
 logging.getLogger('urllib3').setLevel(logging.ERROR)
 logging.getLogger('requests').setLevel(logging.ERROR)
+
+class _SettingsChanged(BaseException):
+    """Raised from the settings signal handler to break out of the blocking
+    stream read. Deliberately a BaseException so the broad `except Exception`
+    blocks inside event handling cannot swallow it."""
+
 
 class MBTAStream:
     """Handles MBTA data streaming and display coordination."""
@@ -530,8 +539,46 @@ class MBTAStream:
                 logger.error(f"Error in _monitor_and_maintain thread: {e}")
                 time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)
 
+    def _apply_settings_change(self) -> None:
+        """Reload settings if the file changed, then refresh the board.
+
+        Pulls a fresh full state from the REST API so the new settings show
+        immediately. Never raises: this runs on the main loop and an escaped
+        exception would end the process (and trigger a reboot).
+        """
+        try:
+            new_settings = self.settings_manager.check_and_reload()
+            if new_settings is not None:
+                self.mode_manager.update_settings(new_settings)
+                self.settings = new_settings
+                self.initialize_state()  # Refresh display state with new settings
+        except Exception as e:
+            logger.error(f"Error applying settings change: {e}")
+
+    def _on_settings_signal(self, signum, frame) -> None:
+        """SIGUSR1 handler: the web interface just saved settings.
+
+        If we are blocked reading the stream, unwind out of it so the run loop
+        can refresh the board and reconnect. The flag is one-shot so a second
+        signal can never raise from inside the recovery code; outside the
+        stream read we just remember to apply the change at the top of the loop.
+        """
+        if self._streaming:
+            self._streaming = False
+            raise _SettingsChanged()
+        self._reload_pending = True
+
     def run(self) -> None:
         """Run the MBTA stream and display updates."""
+        # Settings-changed signalling from the web interface (see
+        # config/reload_signal.py). signal.signal needs the main thread.
+        self._streaming = False
+        self._reload_pending = False
+        if RELOAD_SIGNAL is not None:
+            signal.signal(RELOAD_SIGNAL, self._on_settings_signal)
+            write_pid_file()
+            atexit.register(remove_pid_file)
+
         # Initialize display with current state once at startup
         self.initialize_state()
         
@@ -542,6 +589,11 @@ class MBTAStream:
             messages = None
             session = None
             try:
+                # A settings save arrived while we were not reading the stream.
+                if self._reload_pending:
+                    self._reload_pending = False
+                    self._apply_settings_change()
+
                 # Check network status
                 if not self.network_monitor.is_connected():
                     logger.warning("Network not connected - waiting for reconnection")
@@ -574,6 +626,14 @@ class MBTAStream:
                     params=params,
                     chunk_size=SSE_CHUNK_SIZE  # 64KB chunks to handle large reset events
                 )
+
+                # From here until the loop ends, a settings signal interrupts
+                # the blocking read (see _on_settings_signal). Catch up on any
+                # that arrived while we were connecting.
+                self._streaming = True
+                if self._reload_pending:
+                    self._streaming = False
+                    raise _SettingsChanged()
                 
                 # The SSE client's event loop blocks while waiting for new events from the MBTA API stream
                 # loop is only exited when the stream is stopped by the user or a network error occurs
@@ -584,15 +644,19 @@ class MBTAStream:
                     # but receiving any event from the iterator means the connection is alive
                     self.metrics.record_stream_activity()
                     
-                    # Check for settings changes
-                    new_settings = self.settings_manager.check_and_reload()
-                    if new_settings is not None:
-                        self.mode_manager.update_settings(new_settings)
-                        self.settings = new_settings
-                        self.initialize_state()  # Refresh display state with new settings
+                    # Check for settings changes (fallback: normally the web
+                    # interface signals us, see _on_settings_signal)
+                    self._apply_settings_change()
                     
                     self.handle_event(event)
                     
+            except _SettingsChanged:
+                # Settings were saved: refresh the board from the API now,
+                # then loop around to resume streaming.
+                logger.info("Settings changed - refreshing board and restarting stream")
+                self._apply_settings_change()
+                continue
+
             except KeyboardInterrupt:
                 logger.info("\nStream stopped by user")
                 break
@@ -609,6 +673,7 @@ class MBTAStream:
                 continue
                 
             finally:
+                self._streaming = False
                 # Clean up streaming resources
                 if messages:
                     del messages

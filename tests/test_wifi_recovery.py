@@ -27,7 +27,12 @@ from monitoring.connectivity import (
     parse_default_gateway,
     parse_wireless_mode,
 )
-from monitoring.wifi_recovery import Recovery, decide_recovery
+from monitoring.wifi_recovery import (
+    Recovery,
+    decide_recovery,
+    reboot_allowed,
+    should_bounce_wifi,
+)
 
 
 def decide(**overrides):
@@ -75,6 +80,49 @@ class DecideRecoveryTests(unittest.TestCase):
     def test_only_two_outcomes_exist(self):
         """CharlieBoard can wait or reboot; there is no way to delete a profile."""
         self.assertEqual({r.value for r in Recovery}, {"wait", "reboot"})
+
+
+class BounceAndRateLimitTests(unittest.TestCase):
+    def bounce(self, **overrides):
+        params = dict(
+            ap_mode=False, internet_ok=False, gateway_ok=True,
+            unhealthy_seconds=0, seconds_since_last_bounce=None,
+            unhealthy_threshold_seconds=300,
+            upstream_wait_seconds=3600,
+            local_fault_cooldown_seconds=600,
+        )
+        params.update(overrides)
+        return should_bounce_wifi(**params)
+
+    def test_never_bounces_portal_or_working_internet(self):
+        self.assertFalse(self.bounce(ap_mode=True, unhealthy_seconds=99999))
+        self.assertFalse(self.bounce(internet_ok=True, unhealthy_seconds=99999))
+
+    def test_upstream_outage_waits_an_hour_then_repeats_hourly(self):
+        self.assertFalse(self.bounce(unhealthy_seconds=3599))
+        self.assertTrue(self.bounce(unhealthy_seconds=3600))
+        self.assertFalse(self.bounce(unhealthy_seconds=4000, seconds_since_last_bounce=400))
+        self.assertTrue(self.bounce(unhealthy_seconds=7300, seconds_since_last_bounce=3600))
+
+    def test_local_fault_bounces_after_threshold_then_every_cooldown(self):
+        for gw in (False, None):
+            with self.subTest(gateway=gw):
+                self.assertFalse(self.bounce(gateway_ok=gw, unhealthy_seconds=299))
+                self.assertTrue(self.bounce(gateway_ok=gw, unhealthy_seconds=300))
+                self.assertFalse(self.bounce(gateway_ok=gw, unhealthy_seconds=700, seconds_since_last_bounce=100))
+                self.assertTrue(self.bounce(gateway_ok=gw, unhealthy_seconds=900, seconds_since_last_bounce=600))
+
+    def test_reboot_allowed_sliding_window(self):
+        kw = dict(now=10_000.0, max_reboots=3, window_seconds=1000)
+        self.assertTrue(reboot_allowed([], **kw))
+        self.assertTrue(reboot_allowed([9500, 9600], **kw))
+        self.assertFalse(reboot_allowed([9500, 9600, 9700], **kw))
+        # Old entries age out of the window.
+        self.assertTrue(reboot_allowed([100, 200, 9700], **kw))
+
+    def test_reboot_allowed_ignores_future_timestamps(self):
+        kw = dict(now=10_000.0, max_reboots=1, window_seconds=1000)
+        self.assertTrue(reboot_allowed([99_999], **kw))
 
 
 class HelperRunningTests(unittest.TestCase):
@@ -203,6 +251,65 @@ class HealthServiceRecoveryTests(unittest.TestCase):
     def test_no_connection_and_helper_not_running_still_reboots(self):
         action = self._choose(internet=False, gateway=False, name=None, helper_running=False)
         self.assertIs(action, Recovery.REBOOT)
+
+    def test_end_of_upstream_outage_does_not_reboot_immediately(self):
+        # Field regression: the Internet came back while the app was still
+        # unhealthy (stream not yet reconnected) and the monitor rebooted at
+        # once because its unhealthy timer still counted the whole outage.
+        hm = self.hm
+        svc = self.service
+        decisions = iter([Recovery.WAIT, Recovery.REBOOT, Recovery.REBOOT])
+        with mock.patch.object(svc, "wait_for_display_service"), \
+             mock.patch.object(svc, "check_health", return_value=False), \
+             mock.patch.object(svc, "should_reboot", return_value=True), \
+             mock.patch.object(svc, "_choose_recovery", side_effect=lambda: next(decisions)), \
+             mock.patch.object(svc, "_maybe_bounce_wifi"), \
+             mock.patch.object(svc, "_reboot_permitted", return_value=True), \
+             mock.patch.object(svc, "_record_reboot"), \
+             mock.patch.object(hm.time, "sleep"), \
+             mock.patch.object(hm.subprocess, "run") as run:
+            svc.run()
+        # Cycle 1 waited, cycle 2 (Internet back) only restarted the clock,
+        # cycle 3 (still unhealthy after the grace window) rebooted.
+        self.assertEqual(run.call_count, 1)
+        self.assertIsNone(next(decisions, None))
+        self.assertFalse(svc._waiting_for_upstream)
+
+    def test_reboot_suppressed_when_rate_limited(self):
+        hm = self.hm
+        svc = self.service
+        sleeps = []
+
+        def stop_after_two(_):
+            sleeps.append(1)
+            if len(sleeps) >= 2:
+                raise KeyboardInterrupt
+
+        with mock.patch.object(svc, "wait_for_display_service"), \
+             mock.patch.object(svc, "check_health", return_value=False), \
+             mock.patch.object(svc, "should_reboot", return_value=True), \
+             mock.patch.object(svc, "_choose_recovery", return_value=Recovery.REBOOT), \
+             mock.patch.object(svc, "_maybe_bounce_wifi") as bounce, \
+             mock.patch.object(svc, "_reboot_permitted", return_value=False), \
+             mock.patch.object(svc, "_record_reboot") as record, \
+             mock.patch.object(hm.time, "sleep", side_effect=stop_after_two), \
+             mock.patch.object(hm.subprocess, "run") as run:
+            svc.run()
+        run.assert_not_called()
+        record.assert_not_called()
+        self.assertGreaterEqual(bounce.call_count, 1)
+
+    def test_reboot_history_round_trip(self):
+        hm = self.hm
+        with _in_tempdir():
+            path = os.path.join(os.getcwd(), "h.json")
+            with mock.patch.object(hm, "HEALTH_MONITOR_REBOOT_HISTORY_FILE", path), \
+                 mock.patch.object(hm, "HEALTH_MONITOR_MAX_REBOOTS", 2):
+                self.assertTrue(self.service._reboot_permitted())
+                self.service._record_reboot()
+                self.assertTrue(self.service._reboot_permitted())
+                self.service._record_reboot()
+                self.assertFalse(self.service._reboot_permitted())
 
     def test_router_down_reboots(self):
         self.assertIs(self._choose(internet=False, gateway=False), Recovery.REBOOT)

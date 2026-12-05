@@ -5,8 +5,10 @@ import logging
 import subprocess
 import requests
 from datetime import datetime, timedelta
+import json
 import os
 import sys
+from typing import List, Optional
 from logging.handlers import RotatingFileHandler
 
 # Add project root to path for imports when run as a script
@@ -30,18 +32,29 @@ from config.constants import (
     DISPLAY_SERVICE_CHECK_INTERVAL_SECONDS,
     HEALTH_CHECK_INTERVAL_SECONDS,
     HEALTH_MONITOR_ERROR_SLEEP_SECONDS,
+    HEALTH_MONITOR_MAX_REBOOTS,
+    HEALTH_MONITOR_REBOOT_HISTORY_FILE,
+    HEALTH_MONITOR_REBOOT_WINDOW_HOURS,
     WEB_SERVER_PORT,
+    WIFI_BOUNCE_LOCAL_FAULT_COOLDOWN_MINUTES,
+    WIFI_BOUNCE_UPSTREAM_WAIT_MINUTES,
 )
 # The Wi-Fi interface name, the public (non-MBTA) probe URLs and the probe
 # helpers are shared with monitoring/network_monitor.py via connectivity.py.
 from monitoring.connectivity import (
     active_wifi_connection_name,
+    bounce_wifi,
     connection_is_ap,
     gateway_reachable,
     helper_portal_running,
     internet_reachable,
 )
-from monitoring.wifi_recovery import Recovery, decide_recovery
+from monitoring.wifi_recovery import (
+    Recovery,
+    decide_recovery,
+    reboot_allowed,
+    should_bounce_wifi,
+)
 
 # Configure logging with smaller file size
 # Note: No StreamHandler - when running via systemd, stdout is captured by journalctl
@@ -73,6 +86,9 @@ class SystemHealthService:
         # True while we are deliberately not rebooting because the outage is
         # upstream of our router; used to log the state change only once.
         self._waiting_for_upstream = False
+        # When we last bounced wlan0 during the current outage (None if not).
+        self._last_bounce: Optional[datetime] = None
+        self._reboot_suppressed_logged = False
     
     def check_health(self) -> bool:
         """Check system health status.
@@ -95,6 +111,8 @@ class SystemHealthService:
                 self.unhealthy_since = None
                 self.consecutive_failures = 0
                 self._waiting_for_upstream = False
+                self._last_bounce = None
+                self._reboot_suppressed_logged = False
                 return True
             
             # System is unhealthy
@@ -221,6 +239,111 @@ class SystemHealthService:
             )
             return Recovery.REBOOT
 
+    def _end_upstream_wait(self) -> None:
+        """Give the app a fresh recovery window after an upstream outage ends.
+
+        Restarts the unhealthy clock and failure count so the normal reboot
+        thresholds apply again from now, instead of from the start of the
+        outage. If the app still has not recovered after that window, the
+        usual decision logic runs again.
+        """
+        logger.info(
+            "Upstream outage appears to be over; giving the app a fresh "
+            "recovery window before considering a reboot."
+        )
+        self._waiting_for_upstream = False
+        self.unhealthy_since = datetime.now()
+        self.consecutive_failures = 0
+
+    def _maybe_bounce_wifi(self) -> None:
+        """While not rebooting, occasionally bounce wlan0 instead.
+
+        Called when we are waiting out an upstream outage or MBTA quiet hours.
+        Cheaper than a reboot, and it repairs a stale association or a link
+        that died overnight. Saved profiles are never touched. Any failure is
+        logged and swallowed; this must never break the monitor loop.
+        """
+        try:
+            if self.unhealthy_since is None:
+                return
+            now = datetime.now()
+            unhealthy_seconds = (now - self.unhealthy_since).total_seconds()
+            threshold_seconds = UNHEALTHY_REBOOT_THRESHOLD_MINUTES * 60
+            # Cheap gate so we do not probe the network on every early cycle.
+            if unhealthy_seconds < threshold_seconds:
+                return
+
+            connection_name = active_wifi_connection_name()
+            ap_mode = helper_portal_running() or (
+                bool(connection_name) and connection_is_ap(connection_name)
+            )
+            internet_ok = False if ap_mode else internet_reachable()
+            gateway_ok = None if (ap_mode or internet_ok) else gateway_reachable()
+            since_bounce = (
+                None if self._last_bounce is None
+                else (now - self._last_bounce).total_seconds()
+            )
+
+            if not should_bounce_wifi(
+                ap_mode=ap_mode,
+                internet_ok=internet_ok,
+                gateway_ok=gateway_ok,
+                unhealthy_seconds=unhealthy_seconds,
+                seconds_since_last_bounce=since_bounce,
+                unhealthy_threshold_seconds=threshold_seconds,
+                upstream_wait_seconds=WIFI_BOUNCE_UPSTREAM_WAIT_MINUTES * 60,
+                local_fault_cooldown_seconds=WIFI_BOUNCE_LOCAL_FAULT_COOLDOWN_MINUTES * 60,
+            ):
+                return
+
+            logger.warning(
+                "Bouncing %s instead of rebooting (gateway_ok=%s, unhealthy for %.0fs)",
+                connection_name or "wlan0", gateway_ok, unhealthy_seconds,
+            )
+            self._last_bounce = now
+            bounce_wifi()
+        except Exception as e:
+            logger.error("Wi-Fi bounce check raised %s: %s", type(e).__name__, e)
+
+    def _load_reboot_history(self) -> List[float]:
+        """Unix times of previous health-monitor reboots ([] if unreadable)."""
+        try:
+            with open(HEALTH_MONITOR_REBOOT_HISTORY_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            return [float(t) for t in data]
+        except FileNotFoundError:
+            return []
+        except Exception as e:
+            logger.warning("Could not read reboot history (%s); treating as empty.", e)
+            return []
+
+    def _reboot_permitted(self) -> bool:
+        """Apply the reboot rate limit. Fails open: a bookkeeping error must
+        never prevent recovery."""
+        try:
+            return reboot_allowed(
+                self._load_reboot_history(),
+                now=time.time(),
+                max_reboots=HEALTH_MONITOR_MAX_REBOOTS,
+                window_seconds=HEALTH_MONITOR_REBOOT_WINDOW_HOURS * 3600,
+            )
+        except Exception as e:
+            logger.error("Reboot rate-limit check raised %s: %s", type(e).__name__, e)
+            return True
+
+    def _record_reboot(self) -> None:
+        """Persist this reboot so the rate limit survives the restart."""
+        try:
+            now = time.time()
+            window = HEALTH_MONITOR_REBOOT_WINDOW_HOURS * 3600
+            history = [t for t in self._load_reboot_history() if now - window < t <= now]
+            history.append(now)
+            os.makedirs(os.path.dirname(HEALTH_MONITOR_REBOOT_HISTORY_FILE) or '.', exist_ok=True)
+            with open(HEALTH_MONITOR_REBOOT_HISTORY_FILE, 'w', encoding='utf-8') as f:
+                json.dump(history, f)
+        except Exception as e:
+            logger.error("Could not record reboot: %s", e)
+
     def run(self) -> None:
         """Run the system health service."""
         logger.info("Starting system health service...")
@@ -247,11 +370,39 @@ class SystemHealthService:
                                 "waiting for recovery instead of rebooting."
                             )
                             self._waiting_for_upstream = True
+                        self._maybe_bounce_wifi()
+                        time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)
+                        continue
+                    if self._waiting_for_upstream:
+                        # The outage we were waiting out just ended (Internet is
+                        # back), but the app has not recovered yet: the MBTA
+                        # stream needs time to reconnect. The unhealthy timer
+                        # still counts the whole outage, so without this the
+                        # reboot would fire the moment the Internet returns.
+                        self._end_upstream_wait()
+                        time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)
+                        continue
+                    if not self._reboot_permitted():
+                        if not self._reboot_suppressed_logged:
+                            logger.error(
+                                "Reboot suppressed: %d health-monitor reboots already "
+                                "happened in the last %dh and the system is still "
+                                "unhealthy. Not rebooting again until the oldest ages out.",
+                                HEALTH_MONITOR_MAX_REBOOTS, HEALTH_MONITOR_REBOOT_WINDOW_HOURS,
+                            )
+                            self._reboot_suppressed_logged = True
+                        self._maybe_bounce_wifi()
                         time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)
                         continue
                     logger.warning("System unhealthy, initiating reboot...")
+                    self._record_reboot()
                     subprocess.run(['sudo', 'shutdown', '-r', 'now'])
                     break
+
+                # Reboots are deferred in MBTA quiet hours, so a dead link
+                # would otherwise sit broken until 6 AM. Bounce it instead.
+                if not is_healthy and is_mbta_quiet_hours():
+                    self._maybe_bounce_wifi()
                 
                 time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)  # Check every 30 seconds instead of 10
                 

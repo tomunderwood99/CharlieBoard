@@ -147,6 +147,26 @@ UNHEALTHY_REBOOT_THRESHOLD_MINUTES = 5
 # Consecutive health check failures before reboot
 UNHEALTHY_REBOOT_THRESHOLD_FAILURES = 30
 
+# While the health monitor is deliberately NOT rebooting (upstream outage or
+# MBTA quiet hours) it may still bounce wlan0, which is far less disruptive
+# than a reboot and never touches saved Wi-Fi profiles.
+#   - Router answers but Internet is down: wait this long before the first
+#     bounce (a stale association can look exactly like an ISP outage), then
+#     repeat at the same interval.
+WIFI_BOUNCE_UPSTREAM_WAIT_MINUTES = 60
+#   - Router does NOT answer (local fault, e.g. during quiet hours when
+#     reboots are deferred): bounce this often once the usual unhealthy
+#     threshold has passed.
+WIFI_BOUNCE_LOCAL_FAULT_COOLDOWN_MINUTES = 10
+
+# Reboot rate limit for the health monitor (guards against reboot loops, e.g.
+# when the MBTA API is down or the API key is bad and a reboot cannot help).
+# Once HEALTH_MONITOR_MAX_REBOOTS reboots happened within the window, further
+# reboots are suppressed until the oldest one ages out.
+HEALTH_MONITOR_MAX_REBOOTS = 3
+HEALTH_MONITOR_REBOOT_WINDOW_HOURS = 6
+HEALTH_MONITOR_REBOOT_HISTORY_FILE = 'logs/health_monitor_reboots.json'
+
 # Wait time for display service to become available
 DISPLAY_SERVICE_MAX_WAIT_SECONDS = 60
 DISPLAY_SERVICE_CHECK_INTERVAL_SECONDS = 5

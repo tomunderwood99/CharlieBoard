@@ -1,19 +1,21 @@
 """Wi-Fi recovery decision logic.
 
 This module exists to make one guarantee: **CharlieBoard never deletes a saved
-Wi-Fi profile.** The only things it can decide are to wait or to reboot. The
-captive-portal side (headless_wifi_helper) owns the access point and the
-credentials; it keeps retrying saved networks while the portal is up.
+Wi-Fi profile.** The only things it can decide are to wait, bounce the
+interface, or reboot. The captive-portal side (headless_wifi_helper) owns the
+access point and the credentials; it keeps retrying saved networks while the
+portal is up.
 
-`decide_recovery()` is a pure function that maps observations to an action, so
-it can be unit tested without NetworkManager, the network, or a Raspberry Pi.
+`decide_recovery()`, `should_bounce_wifi()` and `reboot_allowed()` are pure
+functions that map observations to an action, so they can be unit tested
+without NetworkManager, the network, or a Raspberry Pi.
 
 monitoring/health_monitor.py gathers the observations (gateway ping, Internet
 probes, whether the setup portal is up) and performs the chosen action.
 """
 
 from enum import Enum
-from typing import Optional
+from typing import Iterable, Optional
 
 
 class Recovery(Enum):
@@ -66,3 +68,72 @@ def decide_recovery(
     if gateway_ok is True:
         return Recovery.WAIT
     return Recovery.REBOOT
+
+
+def should_bounce_wifi(
+    *,
+    ap_mode: bool,
+    internet_ok: bool,
+    gateway_ok: Optional[bool],
+    unhealthy_seconds: float,
+    seconds_since_last_bounce: Optional[float],
+    unhealthy_threshold_seconds: float,
+    upstream_wait_seconds: float,
+    local_fault_cooldown_seconds: float,
+) -> bool:
+    """Decide whether to bounce wlan0 while we are NOT rebooting.
+
+    Used in the situations where `decide_recovery()` (or quiet hours) chose to
+    wait. A bounce (`nmcli device disconnect/connect`) is much cheaper than a
+    reboot and never deletes a saved profile.
+
+    Rules, in order:
+      0. Setup portal (AP) is up      -> no. Bouncing would tear it down.
+      1. Internet works               -> no. The link is fine.
+      2. Router answers, Internet not -> only after `upstream_wait_seconds` of
+                                         being unhealthy, then at that same
+                                         interval. Usually an ISP outage that a
+                                         bounce cannot fix, but a stale
+                                         association looks identical.
+      3. Router silent or unknown     -> a local fault. Bounce once unhealthy
+                                         past `unhealthy_threshold_seconds`,
+                                         then every
+                                         `local_fault_cooldown_seconds`. This
+                                         is what repairs the link overnight,
+                                         when reboots are deferred.
+
+    Args:
+        seconds_since_last_bounce: None if we have not bounced during this
+            outage.
+    """
+    if ap_mode or internet_ok:
+        return False
+    if gateway_ok is True:
+        wait, cooldown = upstream_wait_seconds, upstream_wait_seconds
+    else:
+        wait, cooldown = unhealthy_threshold_seconds, local_fault_cooldown_seconds
+    if unhealthy_seconds < wait:
+        return False
+    return seconds_since_last_bounce is None or seconds_since_last_bounce >= cooldown
+
+
+def reboot_allowed(
+    reboot_timestamps: Iterable[float],
+    *,
+    now: float,
+    max_reboots: int,
+    window_seconds: float,
+) -> bool:
+    """True if another reboot fits within the rate limit.
+
+    Args:
+        reboot_timestamps: Unix times of previous health-monitor reboots.
+        now: Current Unix time.
+        max_reboots: Reboots permitted within `window_seconds`.
+        window_seconds: Length of the sliding window.
+
+    Timestamps in the future (clock jumped, e.g. a Pi without an RTC booted
+    before NTP sync) are ignored rather than blocking reboots indefinitely.
+    """
+    recent = [t for t in reboot_timestamps if now - window_seconds < t <= now]
+    return len(recent) < max_reboots

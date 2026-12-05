@@ -72,7 +72,7 @@ import logging
 import threading
 from typing import Optional, Callable
 from datetime import datetime
-from monitoring.connectivity import WIFI_IFACE, gateway_reachable, internet_reachable, setup_portal_active
+from monitoring.connectivity import WIFI_IFACE, enable_wifi_autoconnect, gateway_reachable, internet_reachable, setup_portal_active
 from config.constants import (
     NETWORK_MAX_RETRIES,
     NETWORK_CHECK_INTERVAL_SECONDS,
@@ -200,6 +200,10 @@ class NetworkMonitor:
         except Exception as e:
             logger.warning("nmcli reconnect raised %s: %s", type(e).__name__, e)
             return False
+        finally:
+            # `device disconnect` blocks autoconnect; if the connect above
+            # failed (router off) NM would otherwise never rejoin by itself.
+            enable_wifi_autoconnect()
 
     def _bounce_wifi_via_ip_link(self) -> bool:
         """Bring wlan0 down and back up via iproute2 (no NetworkManager).

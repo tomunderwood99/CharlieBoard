@@ -18,6 +18,7 @@ subprocess calls); everything happens inside the functions.
 
 import logging
 import subprocess
+import time
 from typing import Optional
 
 import requests
@@ -217,6 +218,54 @@ def helper_portal_running() -> bool:
 def setup_portal_active() -> bool:
     """True if the helper is mid-setup: its service is running or wlan0 is an AP."""
     return helper_portal_running() or wlan0_in_ap_mode()
+
+
+def bounce_wifi() -> bool:
+    """Cycle wlan0 via NetworkManager (`device disconnect` then `connect`).
+
+    Never deletes a profile. `device disconnect` blocks autoconnect until a
+    `device connect`, so if the first connect fails we try once more rather
+    than leaving the interface parked. Returns True if a connect succeeded;
+    that does NOT imply Internet reachability.
+    """
+    try:
+        subprocess.run(
+            ["nmcli", "device", "disconnect", WIFI_IFACE],
+            capture_output=True, text=True,
+            timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
+        )
+        time.sleep(1)
+        for _ in range(2):
+            conn = subprocess.run(
+                ["nmcli", "device", "connect", WIFI_IFACE],
+                capture_output=True, text=True,
+                timeout=NETWORK_REQUEST_TIMEOUT_SECONDS * 4,
+            )
+            if conn.returncode == 0:
+                return True
+            logger.warning("nmcli device connect %s failed: %s", WIFI_IFACE, conn.stderr.strip())
+            time.sleep(2)
+        return False
+    except Exception as e:
+        logger.warning("Wi-Fi bounce raised %s: %s", type(e).__name__, e)
+        return False
+    finally:
+        # `device disconnect` blocks autoconnect until it is re-enabled. If the
+        # router is off, every connect above fails, and without this NM would
+        # not rejoin on its own when the router comes back.
+        enable_wifi_autoconnect()
+
+
+def enable_wifi_autoconnect() -> None:
+    """Re-enable NetworkManager autoconnect on wlan0 (best effort, never raises)."""
+    try:
+        subprocess.run(
+            ["nmcli", "device", "set", WIFI_IFACE, "autoconnect", "yes"],
+            capture_output=True, text=True,
+            timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
+        )
+    except Exception as e:
+        logger.debug("Could not re-enable autoconnect on %s: %s", WIFI_IFACE, e)
 
 
 def active_wifi_connection_name() -> Optional[str]:

@@ -5,6 +5,21 @@ import sys
 
 from config.settings import SettingsManager
 from cli import settings_cmd
+from cli.service import restart_display_services
+
+
+def cmd_status() -> int:
+    """Print system health and metrics (formerly the display_status alias)."""
+    from runtime.status_check import print_status
+    try:
+        print_status()
+    except KeyboardInterrupt:
+        print("\nStatus check interrupted.")
+        return 0
+    except Exception as e:
+        print(f"Error during status check: {e}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -21,6 +36,9 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest='command', required=True)
     
     subparsers.add_parser('show', help='Show current settings')
+    
+    subparsers.add_parser('status', help='Show system health and metrics')
+    subparsers.add_parser('reboot', help='Restart display and monitor services')
     
     set_parser = subparsers.add_parser('set', help='Update a setting')
     set_sub = set_parser.add_subparsers(dest='setting', required=True)
@@ -82,6 +100,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    
+    if args.command == 'status':
+        return cmd_status()
+    
+    if args.command == 'reboot':
+        return 0 if restart_display_services() else 1
     
     settings_manager = SettingsManager(env_file=args.env)
     

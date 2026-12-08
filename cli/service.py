@@ -7,7 +7,7 @@ _MONITOR_SERVICE = 'mbta_monitor.service'
 
 
 def restart_display_services() -> bool:
-    """Restart display and monitor services (same as display_reboot alias).
+    """Restart display and monitor services (used by `charlieboard reboot`).
     
     Returns:
         True if both services restarted successfully, False otherwise

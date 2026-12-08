@@ -678,40 +678,21 @@ if [ -f "$BASHRC_FILE" ] && grep -q "alias charlieboard=" "$BASHRC_FILE" 2>/dev/
     log_info "Removed legacy charlieboard alias from .bashrc (using PATH instead)"
 fi
 
-log_info "Setting up 'display_status' command alias..."
-
-# Check if alias already exists
-if grep -q "alias display_status=" "$BASHRC_FILE" 2>/dev/null; then
-    log_warning "Display status alias already exists in .bashrc"
-else
-    echo "" >> "$BASHRC_FILE"
-    echo "# MBTA LED Controller quick status command" >> "$BASHRC_FILE"
-    echo "alias display_status='$VENV_PATH/bin/python3 $PROJECT_DIR/runtime/status_check.py'" >> "$BASHRC_FILE"
-    chown "$ACTUAL_USER:$ACTUAL_USER" "$BASHRC_FILE"
-    MODIFIED_BASHRC=true
-    log_success "Display status command alias added to .bashrc"
-fi
-
-log_info "Setting up 'display_reboot' command alias..."
-
-# Check if alias already exists
-if grep -q "alias display_reboot=" "$BASHRC_FILE" 2>/dev/null; then
-    log_warning "Display reboot alias already exists in .bashrc"
-else
-    echo "# MBTA LED Controller quick reboot command" >> "$BASHRC_FILE"
-    echo "alias display_reboot='sudo systemctl restart mbta_display.service && sudo systemctl restart mbta_monitor.service && echo \"Services restarted successfully\"'" >> "$BASHRC_FILE"
-    chown "$ACTUAL_USER:$ACTUAL_USER" "$BASHRC_FILE"
-    MODIFIED_BASHRC=true
-    log_success "Display reboot command alias added to .bashrc"
+# Remove legacy display_status / display_reboot aliases (replaced by charlieboard status / reboot)
+if [ -f "$BASHRC_FILE" ] && grep -qE "alias display_(status|reboot)=" "$BASHRC_FILE" 2>/dev/null; then
+    sed -i '/# MBTA LED Controller quick status command/d' "$BASHRC_FILE"
+    sed -i '/alias display_status=/d' "$BASHRC_FILE"
+    sed -i '/# MBTA LED Controller quick reboot command/d' "$BASHRC_FILE"
+    sed -i '/alias display_reboot=/d' "$BASHRC_FILE"
+    log_info "Removed legacy display_status/display_reboot aliases from .bashrc (use 'charlieboard status' / 'charlieboard reboot')"
 fi
 
 echo ""
 echo -e "${YELLOW}Note:${NC} ${BLUE}charlieboard${NC} is on your PATH after the next login (or run ${BLUE}source /etc/profile.d/mbta_led_controller.sh${NC} once in this shell)."
-echo "The ${BLUE}display_status${NC} and ${BLUE}display_reboot${NC} shortcuts are in ~/.bashrc — use a new SSH session, or ${BLUE}source ~/.bashrc${NC} in the window where you ran setup."
 echo ""
 echo "Test now without reopening the terminal:"
 echo -e "  ${BLUE}$VENV_PATH/bin/charlieboard show${NC}"
-echo -e "  ${BLUE}$VENV_PATH/bin/python3 $PROJECT_DIR/runtime/status_check.py${NC}"
+echo -e "  ${BLUE}$VENV_PATH/bin/charlieboard status${NC}"
 
 ###############################################################################
 # Headless WiFi Helper Installation (Optional)
@@ -848,16 +829,16 @@ echo -e "     ${YELLOW}http://$(hostname).local:8000${NC}"
 echo -e "     ${YELLOW}http://$(hostname -I | awk '{print $1}'):8000${NC}"
 echo ""
 echo "  5. Check system status:"
-echo -e "     ${YELLOW}display_status${NC}  ${BLUE}# new SSH session, or: source ~/.bashrc${NC}"
+echo -e "     ${YELLOW}charlieboard status${NC}"
 echo ""
 echo "  6. Change settings from the terminal (no web UI):"
 echo -e "     ${YELLOW}charlieboard show${NC}  ${BLUE}# on PATH after login; or use full path above${NC}"
 echo -e "     ${YELLOW}charlieboard set power on${NC}"
 echo ""
 echo "  7. Restart display services (if needed):"
-echo -e "     ${YELLOW}display_reboot${NC}"
+echo -e "     ${YELLOW}sudo charlieboard reboot${NC}"
 echo ""
-echo -e "     ${BLUE}Tip:${NC} The aliases will work automatically in new terminal sessions"
+echo -e "     ${BLUE}Tip:${NC} charlieboard is on PATH automatically in new login sessions"
 echo ""
 
 echo -e "${YELLOW}Important Notes:${NC}"

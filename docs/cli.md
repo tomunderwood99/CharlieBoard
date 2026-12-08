@@ -92,5 +92,5 @@ charlieboard --env /path/to/.env show
 
 | Command | Purpose |
 |---------|---------|
-| `display_status` | System health and metrics |
-| `display_reboot` | Restart display + monitor services |
+| `charlieboard status` | System health and metrics |
+| `sudo charlieboard reboot` | Restart display + monitor services |

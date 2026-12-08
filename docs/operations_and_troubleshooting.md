@@ -128,7 +128,7 @@ tail -f ~/mbta_led_controller/logs/*.log
 
 | Task | Command |
 |------|---------|
-| Check status | `display_status` or `sudo systemctl status mbta_display` |
+| Check status | `charlieboard status` or `sudo systemctl status mbta_display` |
 | Restart display | `sudo systemctl restart mbta_display.service` |
 | View live logs | `sudo journalctl -u mbta_display -f` |
 | Edit config | `nano ~/mbta_led_controller/.env` |

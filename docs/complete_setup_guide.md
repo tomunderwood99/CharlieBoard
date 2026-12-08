@@ -10,7 +10,7 @@ chmod +x deployment/quick_start/setup_mbta_controller.sh
 sudo ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
-That script performs the same stages as this document: system packages, timezone, virtualenv, `pip install -e .`, `.env` creation, systemd unit path patching, log directory, service install, optional LED test, and `display_status` / `display_reboot` aliases in `~/.bashrc`. Use this guide if you need to install or debug step by step.
+That script performs the same stages as this document: system packages, timezone, virtualenv, `pip install -e .`, `.env` creation, systemd unit path patching, log directory, service install, optional LED test, and the `charlieboard` command on PATH. Use this guide if you need to install or debug step by step.
 
 **Note:** This covers software setup only. For hardware assembly, see the [Hardware Assembly Guide](hardware_assembly_guide.md) first.
 
@@ -285,25 +285,13 @@ sudo journalctl -u mbta_display -f
 
 All services should show "active (running)".
 
-## Step 15: Set Up Convenience Aliases (Optional)
+## Step 15: Convenience Commands
 
-The installer appends these to `~/.bashrc` using the **venv’s** `python3` and absolute project paths (same effect as below):
-
-```bash
-echo '' >> ~/.bashrc
-echo '# CharlieBoard quick status command' >> ~/.bashrc
-echo "alias display_status='$HOME/CharlieBoard/venv/bin/python3 $HOME/CharlieBoard/runtime/status_check.py'" >> ~/.bashrc
-echo '# CharlieBoard quick reboot command' >> ~/.bashrc
-echo "alias display_reboot='sudo systemctl restart mbta_display.service && sudo systemctl restart mbta_monitor.service && echo \"Services restarted successfully\"'" >> ~/.bashrc
-source ~/.bashrc
-```
-
-If your clone directory is not `~/CharlieBoard`, replace both path fragments in the `display_status` line (the installer uses the actual `PROJECT_DIR` from when you ran it).
-
-Test the status script without the alias:
+The installer puts `charlieboard` on PATH. Use:
 
 ```bash
-"$HOME/CharlieBoard/venv/bin/python3" "$HOME/CharlieBoard/runtime/status_check.py"
+charlieboard status        # System health and metrics
+sudo charlieboard reboot   # Restart display + monitor services
 ```
 
 ## Step 16: Access Web Interface

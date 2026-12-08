@@ -134,7 +134,7 @@ See the helper's [README](https://github.com/tomunderwood99/headless_wifi_helper
 3. Installs dependencies
 4. Creates `.env` configuration
 5. Configures and installs systemd services
-6. Sets up convenience commands (`charlieboard` on PATH, `display_status`, `display_reboot`)
+6. Sets up convenience commands (`charlieboard` on PATH)
 7. Optionally installs the headless WiFi helper (`wifi_configurator.service`)
 8. Optionally tests LED hardware
 
@@ -146,8 +146,8 @@ See the helper's [README](https://github.com/tomunderwood99/headless_wifi_helper
 
 ```bash
 charlieboard show       # On PATH after login (setup adds /etc/profile.d/mbta_led_controller.sh)
-display_status          # Alias in ~/.bashrc — new SSH session, or: source ~/.bashrc
-display_reboot          # Restart services
+charlieboard status     # System health and metrics
+sudo charlieboard reboot  # Restart services
 ```
 
 ### Terminal settings (no web UI)

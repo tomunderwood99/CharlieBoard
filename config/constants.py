@@ -70,7 +70,9 @@ LED_COUNT_ADJUSTMENT = 4
 # =============================================================================
 
 # Rainbow mode animation
-RAINBOW_ANIMATION_SPEED = 5
+RAINBOW_ANIMATION_SPEED = 5  # Legacy: wheel steps per vehicle event (no longer used; see below)
+RAINBOW_SECONDS_PER_ROTATION = 10.0  # Time for the rainbow to complete one full revolution
+RAINBOW_FRAME_INTERVAL = 0.05        # Seconds between animation frames (20 fps)
 RAINBOW_WHEEL_POSITIONS = 256
 RAINBOW_WHEEL_SEGMENT_1 = 85   # First color transition boundary
 RAINBOW_WHEEL_SEGMENT_2 = 170  # Second color transition boundary

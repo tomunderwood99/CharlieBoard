@@ -1,13 +1,15 @@
+import time
 from typing import Dict, Any, List, Tuple, Optional
 from .base_mode import DisplayModeBase
 from config.constants import (
-    RAINBOW_ANIMATION_SPEED,
+    RAINBOW_SECONDS_PER_ROTATION,
+    RAINBOW_FRAME_INTERVAL,
     RAINBOW_WHEEL_POSITIONS,
     RAINBOW_WHEEL_SEGMENT_1,
     RAINBOW_WHEEL_SEGMENT_2,
     RAINBOW_WHEEL_MULTIPLIER,
     COLOR_MAX,
-)
+)  # RAINBOW_ANIMATION_SPEED is no longer used: pace is now time-based
 
 class RainbowMode(DisplayModeBase):
     """Display mode that shows an animated rainbow pattern."""
@@ -16,7 +18,10 @@ class RainbowMode(DisplayModeBase):
         """Initialize the rainbow mode."""
         super().__init__(led_count, station_maps, station_id_map, settings)
         self.rainbow_position = 0
-        self.rainbow_speed = RAINBOW_ANIMATION_SPEED  # Adjust this to change animation speed
+        self.seconds_per_rotation = RAINBOW_SECONDS_PER_ROTATION  # Adjust this to change spin pace
+        self.frame_interval = RAINBOW_FRAME_INTERVAL
+        self._start_time = time.monotonic()
+        self.tick()  # Paint an initial frame so the display isn't blank before the first tick
     
     def wheel(self, pos: int) -> Tuple[int, int, int]:
         """Generate rainbow colors across 0-255 positions.
@@ -47,20 +52,23 @@ class RainbowMode(DisplayModeBase):
         return None
     
     def process_vehicle(self, vehicle_data: Dict[str, Any]) -> None:
-        """Update rainbow animation and track vehicle positions.
+        """Ignore vehicle updates; the rainbow is driven purely by tick()."""
+        pass
+    
+    def tick(self) -> None:
+        """Render the rainbow for the current moment in time.
         
-        Override process_vehicle to handle the animation while still tracking vehicles.
+        The wheel offset is derived from a monotonic clock rather than
+        incremented per call, so the spin rate stays at
+        RAINBOW_SECONDS_PER_ROTATION even if frames are late or dropped.
         """
-        # First let the base class handle vehicle position tracking
-        super().process_vehicle(vehicle_data)
-        
-        # Then update the rainbow animation
+        self.rainbow_position = int(
+            (time.monotonic() - self._start_time) / self.seconds_per_rotation * RAINBOW_WHEEL_POSITIONS
+        ) % RAINBOW_WHEEL_POSITIONS
         for i in range(self.led_count):
-            color = self.wheel((i * RAINBOW_WHEEL_POSITIONS // self.led_count + self.rainbow_position) & COLOR_MAX)
-            self.led_colors[i] = color
-        
-        # Move the rainbow
-        self.rainbow_position = (self.rainbow_position + self.rainbow_speed) % RAINBOW_WHEEL_POSITIONS
+            self.led_colors[i] = self.wheel(
+                (i * RAINBOW_WHEEL_POSITIONS // self.led_count + self.rainbow_position) % RAINBOW_WHEEL_POSITIONS
+            )
     
     def get_color_key(self) -> List[Tuple[int, int, int]]:
         """Return rainbow colors for the color key."""

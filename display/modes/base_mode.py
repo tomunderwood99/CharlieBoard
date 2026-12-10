@@ -27,6 +27,20 @@ class DisplayModeBase(ABC):
         # Track vehicle positions
         self.vehicle_positions = {}
     
+    # Animated modes set this to a number of seconds between frames. The
+    # ModeManager then calls tick() on that cadence, independent of vehicle
+    # updates. None (the default) means the mode only changes on vehicle data.
+    frame_interval: Optional[float] = None
+    
+    def tick(self) -> None:
+        """Advance time-based animation by one frame.
+        
+        Called periodically by the ModeManager when frame_interval is set.
+        Implementations should update self.led_colors; the manager pushes
+        the result to the LEDs.
+        """
+        pass
+    
     def process_vehicle(self, vehicle_data: Dict[str, Any]) -> None:
         """Process a vehicle update and update LED colors accordingly.
         

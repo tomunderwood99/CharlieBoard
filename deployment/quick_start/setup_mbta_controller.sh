@@ -454,7 +454,7 @@ else
 fi
 
 log_info "Installing system dependencies (python3, python3-pip, python3-venv, python3-dev, git)..."
-if apt-get install -y python3 python3-pip python3-venv python3-dev git 2>&1 | tee /tmp/apt_install.log | grep -E "(E:|cannot|failed)" >&2; then
+if apt-get install -y python3 python3-pip python3-venv python3-dev git libgpiod-dev 2>&1 | tee /tmp/apt_install.log | grep -E "(E:|cannot|failed)" >&2; then
     log_error "Failed to install system packages. Check /tmp/apt_install.log for details."
     exit 1
 fi

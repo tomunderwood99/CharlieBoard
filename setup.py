@@ -20,5 +20,6 @@ setup(
         "adafruit-circuitpython-neopixel>=6.0.0",
         "board>=1.0",
         "RPi.GPIO",
+        "gpiod",
     ],
 ) 

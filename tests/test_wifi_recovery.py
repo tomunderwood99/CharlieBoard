@@ -12,6 +12,7 @@ import contextlib
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from unittest import mock
 
 from monitoring.connectivity import (
@@ -342,6 +343,54 @@ class HealthServiceRecoveryTests(unittest.TestCase):
         with mock.patch.object(self.hm, "internet_reachable", side_effect=RuntimeError("boom")):
             action = self.service._choose_recovery()
         self.assertIs(action, Recovery.REBOOT)
+
+    def test_check_health_and_display_wait(self):
+        healthy = mock.Mock(status_code=200)
+        healthy.json.return_value = {"healthy": True}
+        self.service.unhealthy_since = datetime.now() - timedelta(seconds=30)
+        self.service.consecutive_failures = 4
+        with mock.patch.object(self.hm.requests, "get", return_value=healthy):
+            self.assertTrue(self.service.check_health())
+        self.assertIsNone(self.service.unhealthy_since)
+        self.assertEqual(self.service.consecutive_failures, 0)
+
+        sick = mock.Mock(status_code=503)
+        sick.json.return_value = {"healthy": False, "api_healthy": False, "led_healthy": False}
+        with mock.patch.object(self.hm.requests, "get", return_value=sick):
+            self.assertFalse(self.service.check_health())
+        self.assertEqual(self.service.consecutive_failures, 1)
+
+        with mock.patch.object(self.hm.requests, "get", side_effect=OSError("down")):
+            self.assertFalse(self.service.check_health())
+        self.assertEqual(self.service.consecutive_failures, 2)
+
+        ready = mock.Mock(status_code=503)
+        with (
+            mock.patch.object(self.hm.requests, "get", return_value=ready),
+            mock.patch.object(self.hm.time, "sleep"),
+        ):
+            self.assertTrue(self.service.wait_for_display_service(max_wait=1, check_interval=1))
+        with (
+            mock.patch.object(
+                self.hm.requests, "get", side_effect=self.hm.requests.exceptions.ConnectionError
+            ),
+            mock.patch.object(self.hm.time, "sleep"),
+        ):
+            self.assertFalse(self.service.wait_for_display_service(max_wait=1, check_interval=1))
+
+    def test_should_reboot_quiet_hours_and_thresholds(self):
+        self.assertFalse(self.service.should_reboot())
+        with mock.patch.object(self.hm, "is_mbta_quiet_hours", return_value=True):
+            self.service.unhealthy_since = datetime.now() - timedelta(minutes=30)
+            self.service.consecutive_failures = 100
+            self.assertFalse(self.service.should_reboot())
+        with mock.patch.object(self.hm, "is_mbta_quiet_hours", return_value=False):
+            self.service.consecutive_failures = 0
+            self.service.unhealthy_since = datetime.now() - timedelta(minutes=6)
+            self.assertTrue(self.service.should_reboot())
+            self.service.unhealthy_since = datetime.now()
+            self.service.consecutive_failures = 31
+            self.assertTrue(self.service.should_reboot())
 
 
 if __name__ == "__main__":

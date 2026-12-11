@@ -1,6 +1,7 @@
 """Lightweight validation utilities for the MBTA LED Controller."""
 
 import logging
+import math
 import re
 from typing import Any
 
@@ -84,9 +85,13 @@ def validate_brightness(value: Any, default: float = DEFAULT_BRIGHTNESS) -> floa
     """Validate brightness (0.0-1.0). Returns default if invalid."""
     try:
         brightness = float(value)
-        return max(BRIGHTNESS_MIN, min(BRIGHTNESS_MAX, brightness))
     except (TypeError, ValueError):
         return default
+    # NaN comparisons are always false, so the clamp below would keep the
+    # maximum and turn a bad value into full brightness.
+    if math.isnan(brightness):
+        return default
+    return max(BRIGHTNESS_MIN, min(BRIGHTNESS_MAX, brightness))
 
 
 def validate_settings(settings: dict, defaults: dict | None = None) -> dict:

@@ -92,3 +92,43 @@ class TestCheckAndReload(unittest.TestCase):
         self.assertIsNotNone(settings)
         self.assertEqual(settings["brightness"], 0.2)
         self.assertIsNone(manager.check_and_reload())
+
+
+class TestLoadSettings(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.mkdtemp()
+        self.env_path = os.path.join(self.temp_dir, ".env")
+
+    def tearDown(self):
+        shutil.rmtree(self.temp_dir)
+
+    def _manager(self, text):
+        with open(self.env_path, "w") as handle:
+            handle.write(text)
+        return SettingsManager(env_file=self.env_path)
+
+    def test_invalid_values_fall_back(self):
+        manager = self._manager("ROUTE=Nope\nBRIGHTNESS=nope\nSTOPPED_COLOR=not-json\n")
+        settings = manager.load_settings()
+        self.assertEqual(settings["route"], "Red")
+        self.assertEqual(settings["brightness"], 1.0)
+        self.assertEqual(settings["stopped_color"], [255, 0, 0])
+
+    def test_api_key_none_string(self):
+        manager = self._manager("MBTA_API_KEY=None\n")
+        self.assertIsNone(manager.load_settings()["mbta_api_key"])
+
+    def test_debugger_json_and_comma_list(self):
+        json_manager = self._manager('DEBUGGER=["alpha", "beta"]\n')
+        self.assertEqual(json_manager.load_settings()["debugger"], ["alpha", "beta"])
+        comma_manager = self._manager("DEBUGGER=alpha, beta\n")
+        self.assertEqual(comma_manager.load_settings()["debugger"], ["alpha", "beta"])
+
+    def test_save_load_round_trip(self):
+        manager = self._manager("ROUTE=Red\nBRIGHTNESS=1.0\n# keep\n")
+        self.assertTrue(
+            manager.save_settings({"route": "Blue", "brightness": 0.3}, preserve_keys=[])
+        )
+        reloaded = SettingsManager(env_file=self.env_path).load_settings()
+        self.assertEqual(reloaded["route"], "Blue")
+        self.assertEqual(reloaded["brightness"], 0.3)

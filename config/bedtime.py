@@ -14,7 +14,7 @@ from .constants import (
 logger = logging.getLogger(__name__)
 
 
-def is_mbta_quiet_hours() -> bool:
+def is_mbta_quiet_hours(now: datetime | None = None) -> bool:
     """Check if current time is during MBTA quiet hours.
 
     The MBTA API typically returns empty data or minimal updates during
@@ -24,12 +24,22 @@ def is_mbta_quiet_hours() -> bool:
     Quiet hours are 12:00 AM to 6:00 AM ET when most MBTA services
     are not operating. Uses Eastern Time regardless of device's local timezone.
 
+    Args:
+        now: Clock override for tests. Naive values are read as Eastern wall
+            time. Aware values are converted to America/New_York. Omit it to
+            use the current time.
+
     Returns:
         bool: True if current time is during MBTA quiet hours
     """
-    # Get current time in Eastern Time
     eastern = ZoneInfo("America/New_York")
-    current_time_et = datetime.now(eastern).time()
+    if now is None:
+        current = datetime.now(eastern)
+    elif now.tzinfo is None:
+        current = now.replace(tzinfo=eastern)
+    else:
+        current = now.astimezone(eastern)
+    current_time_et = current.time()
     quiet_start = time(MBTA_QUIET_HOURS_START, 0)  # 12:00 AM ET
     quiet_end = time(MBTA_QUIET_HOURS_END, 0)  # 6:00 AM ET
 
@@ -68,13 +78,16 @@ class BedtimeManager:
             )  # 10 PM
             self.bedtime_end = time(DEFAULT_BEDTIME_END_HOUR, DEFAULT_BEDTIME_END_MINUTE)  # 6 AM
 
-    def is_bedtime(self) -> bool:
+    def is_bedtime(self, now: datetime | None = None) -> bool:
         """Check if current time is within bedtime hours.
+
+        Args:
+            now: Clock override for tests. Omit it to use the current local time.
 
         Returns:
             bool: True if current time is within bedtime hours
         """
-        current_time = datetime.now().time()
+        current_time = (now or datetime.now()).time()
 
         # Handle cases where bedtime crosses midnight
         if self.bedtime_start >= self.bedtime_end:

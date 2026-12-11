@@ -34,3 +34,27 @@ jobs:
           --cov=monitoring
           --cov=runtime
           --cov=web_interface
+          --cov-report=term-missing
+          --cov-report=json:coverage.json
+      - name: Package coverage
+        run: |
+          python -c '
+          import json, sys
+          report = json.load(open("coverage.json"))
+          failed = False
+          for package in ("config", "display", "cli", "monitoring"):
+              statements = missed = 0
+              for path, info in report["files"].items():
+                  if path == package or path.startswith(package + "/"):
+                      statements += info["summary"]["num_statements"]
+                      missed += info["summary"]["missing_lines"]
+              if statements == 0:
+                  print(f"{package}: no coverage data")
+                  failed = True
+                  continue
+              percent = (statements - missed) / statements * 100
+              print(f"{package}: {percent:.1f}%")
+              if percent < 80:
+                  failed = True
+          sys.exit(1 if failed else 0)
+          '

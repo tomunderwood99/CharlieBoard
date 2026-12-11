@@ -69,6 +69,28 @@ class TestUnselectableRoute(unittest.TestCase):
             settings = validate_settings({})
         self.assertEqual(settings["route"], "Red")
 
+    def test_indices_are_unique_and_cover_the_strip(self):
+        # Red's outbound map skips 17-33 (the inbound trunk) and its inbound map
+        # skips 34-38 (the outbound Braintree branch). Together they fill the strip.
+        red_outbound_gap = set(range(17, 34))
+        red_inbound_gap = set(range(34, 39))
+        for route in sorted(VALID_ROUTES):
+            outbound, inbound = station_led_maps[route]()
+            sides = {"outbound": list(outbound.values()), "inbound": list(inbound.values())}
+            for name, values in sides.items():
+                self.assertEqual(len(values), len(set(values)), f"{route} {name} duplicate")
+                self.assertTrue(all(isinstance(index, int) and index >= 0 for index in values))
+                span = set(range(min(values), max(values) + 1))
+                if route == "Red" and name == "outbound":
+                    self.assertEqual(span - set(values), red_outbound_gap)
+                elif route == "Red" and name == "inbound":
+                    self.assertEqual(span - set(values), red_inbound_gap)
+                else:
+                    self.assertEqual(set(values), span, f"{route} {name}")
+            combined = set(sides["outbound"]) | set(sides["inbound"])
+            self.assertTrue(set(sides["outbound"]).isdisjoint(sides["inbound"]), route)
+            self.assertEqual(combined, set(range(max(combined) + 1)), route)
+
     def test_known_route_is_kept(self):
         with self.assertNoLogs("config.validation", level="WARNING"):
             settings = validate_settings({"route": "Orange"})

@@ -43,6 +43,7 @@ instance/
 # pytest
 .pytest_cache/
 .coverage
+coverage.json
 htmlcov/
 
 # mypy

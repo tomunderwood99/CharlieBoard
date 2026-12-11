@@ -2,11 +2,59 @@
 import json
 import os
 import logging
+import tempfile
 from typing import Dict, Any, List, Optional
 from dotenv import load_dotenv
 from .validation import validate_settings, DEFAULT_SETTINGS
 
 logger = logging.getLogger(__name__)
+
+
+def _format_env_value(value: Any) -> str:
+    """Format one settings value the way load_settings expects to parse it."""
+    if isinstance(value, (list, dict)):
+        return json.dumps(value)
+    if isinstance(value, bool):
+        return 'true' if value else 'false'
+    if value is None:
+        return 'None'
+    return str(value)
+
+
+def _render_env_text(existing_text: str, settings: Dict[str, Any]) -> str:
+    """Update managed keys in place and keep comments and unknown keys.
+
+    A managed key that appears twice is written once and the later copy is
+    dropped, so a stale duplicate cannot override the new value.
+    """
+    managed = {
+        key.upper(): _format_env_value(value)
+        for key, value in settings.items()
+    }
+    written = set()
+    output = []
+    for line in existing_text.splitlines(keepends=True):
+        content = line.rstrip('\r\n')
+        stripped = content.strip()
+        has_newline = line.endswith(('\n', '\r'))
+        if not stripped or stripped.startswith('#') or '=' not in content:
+            output.append(line if has_newline else line + '\n')
+            continue
+        raw_key, _unused = content.split('=', 1)
+        key = raw_key.strip()
+        if key.startswith('export '):
+            key = key[len('export '):].strip()
+        upper = key.upper()
+        if upper in managed:
+            if upper not in written:
+                output.append(f'{upper}={managed[upper]}\n')
+                written.add(upper)
+            continue
+        output.append(line if has_newline else line + '\n')
+    for upper, value in managed.items():
+        if upper not in written:
+            output.append(f'{upper}={value}\n')
+    return ''.join(output)
 
 # Keys preserved on web save (route is setup-only in the UI)
 DEFAULT_PRESERVE_KEYS = ['route', 'show_debugger_options', 'save_error_data']
@@ -50,6 +98,9 @@ class SettingsManager:
             self.env_file = os.path.join(self.project_root, env_file)
             
         self.last_modified = None
+        # Missing or unreadable .env is logged once so the stream loop does not
+        # spam the log on every SSE event. Cleared after a successful read.
+        self._env_problem_logged = False
         
         # Use the centralized DEFAULT_SETTINGS from validation.py
         self._default_settings = DEFAULT_SETTINGS.copy()
@@ -169,6 +220,47 @@ class SettingsManager:
         except Exception as e:
             logger.warning(f"Failed to create .env backup: {e}")
 
+    def _log_env_problem_once(self, message: str) -> None:
+        """Log a settings-file problem on the first occurrence only."""
+        if self._env_problem_logged:
+            return
+        logger.error(message)
+        self._env_problem_logged = True
+
+    def _atomic_write_env(self, text: str) -> None:
+        """Replace .env via a temp file in the same directory.
+
+        fsync then os.replace so a power cut cannot leave a truncated file.
+        The original inode's mode and owner are copied onto the temp file
+        when permitted, because replace would otherwise create a new inode
+        owned by whoever is saving.
+        """
+        directory = os.path.dirname(os.path.abspath(self.env_file)) or '.'
+        fd, tmp_path = tempfile.mkstemp(dir=directory, prefix='.env.', suffix='.tmp')
+        try:
+            with os.fdopen(fd, 'w') as handle:
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            if os.path.exists(self.env_file):
+                original = os.stat(self.env_file)
+                try:
+                    os.chmod(tmp_path, original.st_mode)
+                except OSError as exc:
+                    logger.debug("Could not copy .env mode: %s", exc)
+                try:
+                    os.chown(tmp_path, original.st_uid, original.st_gid)
+                except OSError as exc:
+                    logger.debug("Could not copy .env owner: %s", exc)
+            os.replace(tmp_path, self.env_file)
+            tmp_path = None
+        finally:
+            if tmp_path is not None and os.path.exists(tmp_path):
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+
     def save_settings(
         self,
         settings: Dict[str, Any],
@@ -199,18 +291,13 @@ class SettingsManager:
                         settings_dict[preserve_key] = current_settings[preserve_key]
             
             # Create backup of existing .env file
+            existing_text = ''
             if os.path.exists(self.env_file):
                 self._backup_env_file()
-            
-            # Save to .env file
-            with open(self.env_file, 'w') as f:
-                for key, value in settings_dict.items():
-                    if isinstance(value, (list, dict)):
-                        value = json.dumps(value)
-                    elif isinstance(value, bool):
-                        value = 'true' if value else 'false'
-                    f.write(f'{key.upper()}={value}\n')
-            
+                with open(self.env_file, 'r') as handle:
+                    existing_text = handle.read()
+
+            self._atomic_write_env(_render_env_text(existing_text, settings_dict))
             self.last_modified = os.path.getmtime(self.env_file)
             return True
             
@@ -243,23 +330,44 @@ class SettingsManager:
     
     def check_and_reload(self) -> Dict[str, Any] | None:
         """Check if settings file has been modified and reload if needed.
+
+        Returns None when nothing changed, the file is missing, or the read
+        failed. Callers treat any dict as a real change, so a missing file
+        must not look like new settings.
         
         Returns:
-            Dictionary containing new settings if reload occurred, None if no reload needed
+            Dictionary containing new settings if reload occurred, None otherwise
         """
         try:
             if not os.path.exists(self.env_file):
-                return self.get_default_settings()
-            
+                self._log_env_problem_once(f"Settings file missing: {self.env_file}")
+                return None
+
             current_mtime = os.path.getmtime(self.env_file)
-            if self.last_modified is None or current_mtime > self.last_modified:
-                return self.load_settings()
-            
-            return None
-            
+            if self.last_modified is not None and current_mtime <= self.last_modified:
+                return None
+
+            # load_settings updates last_modified only when the read succeeds.
+            # A failure leaves it unchanged, which would look like a change on
+            # every later event if we returned the fallback defaults.
+            previous_mtime = self.last_modified
+            settings = self.load_settings()
+            if self.last_modified == previous_mtime:
+                self._log_env_problem_once(
+                    f"Could not load settings from {self.env_file}"
+                )
+                try:
+                    self.last_modified = os.path.getmtime(self.env_file)
+                except OSError:
+                    pass
+                return None
+
+            self._env_problem_logged = False
+            return settings
+
         except Exception as e:
-            logger.error(f"Error checking settings: {e}")
-            return self.get_default_settings()
+            self._log_env_problem_once(f"Error checking settings: {e}")
+            return None
     
     def force_reload(self) -> Dict[str, Any]:
         """Force reload settings from .env file, ignoring modification time checks.

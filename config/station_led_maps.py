@@ -36,34 +36,34 @@ def orange_led_map():
 
 def green_b_led_map():
     return (
-        # Mapping for one direction of travel (Eastbound towards Park Street)
-        {"Boston College": 0, "South Street": 1, "Chestnut Hill Avenue": 2, "Chiswick Road": 3, "Sutherland Road": 4, "Washington Street": 5, "Warren Street": 6, "Allston Street": 7, "Griggs Street": 8, "Harvard Avenue": 9, "Packard's Corner": 10, "Babcock Street": 11, "Pleasant Street": 12, "St. Paul Street": 13, "Boston University West": 14, "Boston University Central": 15, "Boston University East": 16, "Blandford Street": 17, "Kenmore": 18},
-        # Mapping for the opposite direction of travel (Westbound towards Boston College)
-        {"Boston College": 37, "South Street": 36, "Chestnut Hill Avenue": 35, "Chiswick Road": 34, "Sutherland Road": 33, "Washington Street": 32, "Warren Street": 31, "Allston Street": 30, "Griggs Street": 29, "Harvard Avenue": 28, "Packard's Corner": 27, "Babcock Street": 26, "Pleasant Street": 25, "St. Paul Street": 24, "Boston University West": 23, "Boston University Central": 22, "Boston University East": 21, "Blandford Street": 20, "Kenmore": 19}
+        # One side of the strip, index 0 at Boston College, increasing toward Government Center
+        {"Boston College": 0, "South Street": 1, "Chestnut Hill Avenue": 2, "Chiswick Road": 3, "Sutherland Road": 4, "Washington Street": 5, "Warren Street": 6, "Allston Street": 7, "Griggs Street": 8, "Harvard Avenue": 9, "Packard's Corner": 10, "Babcock Street": 11, "Amory Street": 12, "Boston University Central": 13, "Boston University East": 14, "Blandford Street": 15, "Kenmore": 16, "Hynes Convention Center": 17, "Copley": 18, "Arlington": 19, "Boylston": 20, "Park Street": 21, "Government Center": 22},
+        # Return side, index 23 at Government Center, increasing toward Boston College
+        {"Boston College": 45, "South Street": 44, "Chestnut Hill Avenue": 43, "Chiswick Road": 42, "Sutherland Road": 41, "Washington Street": 40, "Warren Street": 39, "Allston Street": 38, "Griggs Street": 37, "Harvard Avenue": 36, "Packard's Corner": 35, "Babcock Street": 34, "Amory Street": 33, "Boston University Central": 32, "Boston University East": 31, "Blandford Street": 30, "Kenmore": 29, "Hynes Convention Center": 28, "Copley": 27, "Arlington": 26, "Boylston": 25, "Park Street": 24, "Government Center": 23}
     )
 
 def green_c_led_map():
     return (
-        # Mapping for one direction of travel (Eastbound towards North Station)
-        {"Cleveland Circle": 0, "Englewood Avenue": 1, "Dean Road": 2, "Tappan Street": 3, "Washington Square": 4, "Fairbanks Street": 5, "Brandon Hall": 6, "Summit Avenue": 7, "Coolidge Corner": 8, "Saint Paul Street": 9, "Kent Street": 10, "Hawes Street": 11, "Saint Mary's Street": 12, "Kenmore": 13},
-        # Mapping for the opposite direction of travel (Westbound towards Cleveland Circle)
-        {"Cleveland Circle": 27, "Englewood Avenue": 26, "Dean Road": 25, "Tappan Street": 24, "Washington Square": 23, "Fairbanks Street": 22, "Brandon Hall": 21, "Summit Avenue": 20, "Coolidge Corner": 19, "Saint Paul Street": 18, "Kent Street": 17, "Hawes Street": 16, "Saint Mary's Street": 15, "Kenmore": 14}
+        # One side of the strip, index 0 at Cleveland Circle, increasing toward Government Center
+        {"Cleveland Circle": 0, "Englewood Avenue": 1, "Dean Road": 2, "Tappan Street": 3, "Washington Square": 4, "Brandon Hall": 5, "Summit Avenue": 6, "Coolidge Corner": 7, "Saint Paul Street": 8, "Kent Street": 9, "Hawes Street": 10, "Saint Mary's Street": 11, "Kenmore": 12, "Hynes Convention Center": 13, "Copley": 14, "Arlington": 15, "Boylston": 16, "Park Street": 17, "Government Center": 18},
+        # Return side, index 19 at Government Center, increasing toward Cleveland Circle
+        {"Cleveland Circle": 37, "Englewood Avenue": 36, "Dean Road": 35, "Tappan Street": 34, "Washington Square": 33, "Brandon Hall": 32, "Summit Avenue": 31, "Coolidge Corner": 30, "Saint Paul Street": 29, "Kent Street": 28, "Hawes Street": 27, "Saint Mary's Street": 26, "Kenmore": 25, "Hynes Convention Center": 24, "Copley": 23, "Arlington": 22, "Boylston": 21, "Park Street": 20, "Government Center": 19}
     )
 
 def green_d_led_map():
     return (
-        # Mapping for one direction of travel (Eastbound towards Government Center)
-        {"Riverside": 0, "Woodland": 1, "Waban": 2, "Eliot": 3, "Newton Highlands": 4, "Newton Centre": 5, "Chestnut Hill": 6, "Reservoir": 7, "Beaconsfield": 8, "Brookline Hills": 9, "Brookline Village": 10, "Longwood": 11, "Fenway": 12, "Kenmore": 13},
-        # Mapping for the opposite direction of travel (Westbound towards Riverside)
-        {"Riverside": 27, "Woodland": 26, "Waban": 25, "Eliot": 24, "Newton Highlands": 23, "Newton Centre": 22, "Chestnut Hill": 21, "Reservoir": 20, "Beaconsfield": 19, "Brookline Hills": 18, "Brookline Village": 17, "Longwood": 16, "Fenway": 15, "Kenmore": 14}
+        # One side of the strip, index 0 at Riverside, increasing toward Union Square
+        {"Riverside": 0, "Woodland": 1, "Waban": 2, "Eliot": 3, "Newton Highlands": 4, "Newton Centre": 5, "Chestnut Hill": 6, "Reservoir": 7, "Beaconsfield": 8, "Brookline Hills": 9, "Brookline Village": 10, "Longwood": 11, "Fenway": 12, "Kenmore": 13, "Hynes Convention Center": 14, "Copley": 15, "Arlington": 16, "Boylston": 17, "Park Street": 18, "Government Center": 19, "Haymarket": 20, "North Station": 21, "Science Park/West End": 22, "Lechmere": 23, "Union Square": 24},
+        # Return side, index 25 at Union Square, increasing toward Riverside
+        {"Riverside": 49, "Woodland": 48, "Waban": 47, "Eliot": 46, "Newton Highlands": 45, "Newton Centre": 44, "Chestnut Hill": 43, "Reservoir": 42, "Beaconsfield": 41, "Brookline Hills": 40, "Brookline Village": 39, "Longwood": 38, "Fenway": 37, "Kenmore": 36, "Hynes Convention Center": 35, "Copley": 34, "Arlington": 33, "Boylston": 32, "Park Street": 31, "Government Center": 30, "Haymarket": 29, "North Station": 28, "Science Park/West End": 27, "Lechmere": 26, "Union Square": 25}
     )
 
 def green_e_led_map():
     return (
-        # Mapping for one direction of travel (Eastbound towards Lechmere)
-        {"Heath Street": 0, "Back of the Hill": 1, "Riverway": 2, "Mission Park": 3, "Fenwood Road": 4, "Brigham Circle": 5, "Longwood Medical Area": 6, "Museum of Fine Arts": 7, "Northeastern University": 8, "Symphony": 9, "Prudential": 10, "Copley": 11, "Arlington": 12, "Boylston": 13, "Park Street": 14, "Government Center": 15, "Lechmere": 16},
-        # Mapping for the opposite direction of travel (Westbound towards Heath Street)
-        {"Heath Street": 33, "Back of the Hill": 32, "Riverway": 31, "Mission Park": 30, "Fenwood Road": 29, "Brigham Circle": 28, "Longwood Medical Area": 27, "Museum of Fine Arts": 26, "Northeastern University": 25, "Symphony": 24, "Prudential": 23, "Copley": 22, "Arlington": 21, "Boylston": 20, "Park Street": 19, "Government Center": 18, "Lechmere": 17}
+        # One side of the strip, index 0 at Heath Street, increasing toward Medford/Tufts
+        {"Heath Street": 0, "Back of the Hill": 1, "Riverway": 2, "Mission Park": 3, "Fenwood Road": 4, "Brigham Circle": 5, "Longwood Medical Area": 6, "Museum of Fine Arts": 7, "Northeastern University": 8, "Symphony": 9, "Prudential": 10, "Copley": 11, "Arlington": 12, "Boylston": 13, "Park Street": 14, "Government Center": 15, "Haymarket": 16, "North Station": 17, "Science Park/West End": 18, "Lechmere": 19, "East Somerville": 20, "Gilman Square": 21, "Magoun Square": 22, "Ball Square": 23, "Medford/Tufts": 24},
+        # Return side, index 25 at Medford/Tufts, increasing toward Heath Street
+        {"Heath Street": 49, "Back of the Hill": 48, "Riverway": 47, "Mission Park": 46, "Fenwood Road": 45, "Brigham Circle": 44, "Longwood Medical Area": 43, "Museum of Fine Arts": 42, "Northeastern University": 41, "Symphony": 40, "Prudential": 39, "Copley": 38, "Arlington": 37, "Boylston": 36, "Park Street": 35, "Government Center": 34, "Haymarket": 33, "North Station": 32, "Science Park/West End": 31, "Lechmere": 30, "East Somerville": 29, "Gilman Square": 28, "Magoun Square": 27, "Ball Square": 26, "Medford/Tufts": 25}
     )
 
 # Green-All is the combined Green Line board (B, C, D, and E on one strip).

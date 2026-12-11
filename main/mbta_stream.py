@@ -24,6 +24,7 @@ from display.controller.led_controller import LEDController
 from display.mode_manager import ModeManager
 from config.settings import SettingsManager
 from config.reload_signal import RELOAD_SIGNAL, remove_pid_file, write_pid_file
+from main.mbta_api import fetch_route_vehicles
 from config.station_led_maps import station_led_maps
 from config.station_id_maps import station_id_maps
 from config.route_maps import MissingRouteMapsError, require_route_maps
@@ -42,6 +43,7 @@ from config.constants import (
     STREAM_ERROR_RETRY_WAIT_SECONDS,
     LOG_FILE_MAX_BYTES,
     LOG_FILE_BACKUP_COUNT,
+    API_REQUEST_TIMEOUT_SECONDS,
 )
 from monitoring.network_monitor import NetworkMonitor
 from monitoring.metrics import SystemMetrics
@@ -309,30 +311,22 @@ class MBTAStream:
     
     def initialize_state(self) -> None:
         """Get initial state of all vehicles on the line."""
-        url = "https://api-v3.mbta.com/vehicles"
-        headers = {"x-api-key": self.settings['mbta_api_key']} if self.settings.get('mbta_api_key') else {}
-        params = {
-            "filter[route]": self.line,
-            "include": "trip,stop"
-        }
-        
         try:
             start_time = time.time()
-            response = requests.get(url, headers=headers, params=params)
-            response.raise_for_status()
+            data = fetch_route_vehicles(
+                self.line,
+                self.settings.get('mbta_api_key'),
+                API_REQUEST_TIMEOUT_SECONDS,
+            )
             api_latency = (time.time() - start_time) * 1000  # Convert to milliseconds
             self.metrics.record_api_latency(api_latency)
-            data = response.json()
-            
-            if 'data' in data:
-                logger.info(f"Initializing state with {len(data['data'])} vehicles")
-                for vehicle in data['data']:
-                    try:
-                        validated_vehicle = validate_vehicle_data(vehicle)
-                        self.mode_manager.process_vehicle(validated_vehicle)
-                    except ValueError as e:
-                        logger.warning(f"Skipping invalid vehicle data: {e}")
-                
+
+            vehicles = data.get('data') if isinstance(data, dict) else None
+            if vehicles is not None:
+                logger.info(f"Initializing state with {len(vehicles)} vehicles")
+                for vehicle in vehicles:
+                    self._process_single_vehicle(vehicle, 'reset')
+
         except requests.exceptions.RequestException as e:
             logger.error(f"Error getting initial state: {e}")
     
@@ -549,21 +543,35 @@ class MBTAStream:
                 logger.error(f"Error in _monitor_and_maintain thread: {e}")
                 time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)
 
-    def _apply_settings_change(self) -> None:
-        """Reload settings if the file changed, then refresh the board.
+    def _apply_settings_change(self) -> bool:
+        """Reload settings if the file changed, then update the board.
 
-        Pulls a fresh full state from the REST API so the new settings show
-        immediately. Never raises: this runs on the main loop and an escaped
-        exception would end the process (and trigger a reboot).
+        Brightness, color, power, and bedtime changes repaint from the
+        vehicles already tracked. A route or display-mode change also
+        refetches vehicles. A route change returns True so the caller can
+        drop the current stream and reconnect with the new route filter.
+
+        Never raises: this runs on the main loop and an escaped exception
+        would end the process (and trigger a reboot).
         """
         try:
             new_settings = self.settings_manager.check_and_reload()
-            if new_settings is not None:
-                self.mode_manager.update_settings(new_settings)
-                self.settings = new_settings
-                self.initialize_state()  # Refresh display state with new settings
+            if new_settings is None:
+                return False
+            old_settings = self.settings
+            self.mode_manager.update_settings(new_settings)
+            self.settings = new_settings
+            route_changed = new_settings.get('route') != old_settings.get('route')
+            mode_changed = new_settings.get('display_mode') != old_settings.get('display_mode')
+            if route_changed:
+                self.line = new_settings['route']
+                logger.info("Route changed to %s; stream will reconnect", self.line)
+            if route_changed or mode_changed:
+                self.initialize_state()
+            return route_changed
         except Exception as e:
             logger.error(f"Error applying settings change: {e}")
+            return False
 
     def _on_settings_signal(self, signum, frame) -> None:
         """SIGUSR1 handler: the web interface just saved settings.
@@ -655,9 +663,11 @@ class MBTAStream:
                     self.metrics.record_stream_activity()
                     
                     # Check for settings changes (fallback: normally the web
-                    # interface signals us, see _on_settings_signal)
-                    self._apply_settings_change()
-                    
+                    # interface signals us, see _on_settings_signal). A route
+                    # change has to reconnect so filter[route] follows self.line.
+                    if self._apply_settings_change():
+                        break
+
                     self.handle_event(event)
                     
             except _SettingsChanged:

@@ -203,6 +203,9 @@ METRICS_SAVE_INTERVAL_SECONDS = 15
 NETWORK_MAX_RETRIES = 5
 NETWORK_CHECK_INTERVAL_SECONDS = 30
 NETWORK_REQUEST_TIMEOUT_SECONDS = 5
+# Initial MBTA vehicles fetch: (connect timeout, read timeout) in seconds.
+# A missing timeout blocks the display loop until the health monitor reboots.
+API_REQUEST_TIMEOUT_SECONDS = (3.05, 10)
 
 # WiFi interface restart timing
 WIFI_INTERFACE_DOWN_WAIT_SECONDS = 1

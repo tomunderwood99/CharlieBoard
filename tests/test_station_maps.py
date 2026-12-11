@@ -14,13 +14,8 @@ from config.station_led_maps import station_led_maps
 from config.validation import VALID_ROUTES, validate_settings
 
 # LED names that cannot light because no stop id maps to them.
-# Green-B still has three closed stops on the printed strip. Amory Street
-# replaced them in the ID map and has no LED yet; remapping is a separate
-# decision because the physical indices stay fixed. Remove a name from this
-# set when that station is renamed or remapped.
-KNOWN_LED_NAMES_WITHOUT_IDS = {
-    "Green-B": {"Pleasant Street", "St. Paul Street", "Boston University West"},
-}
+# Empty while every LED-map name is a current station in the ID map.
+KNOWN_LED_NAMES_WITHOUT_IDS = {}
 
 
 class TestStationMaps(unittest.TestCase):

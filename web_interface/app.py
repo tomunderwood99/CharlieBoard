@@ -181,8 +181,9 @@ def save_settings_route():
                 storage_settings['mbta_api_key'] = None
         
         # Save all settings to the configuration file
-        settings_manager.save_settings(storage_settings)
-        
+        if not settings_manager.save_settings(storage_settings):
+            return jsonify(message='Failed to save settings'), 500
+
         # Force reload to ensure the new settings are immediately available
         # This prevents stale values from a previously loaded .env (see load_dotenv override in SettingsManager)
         settings_manager.force_reload()

@@ -14,8 +14,8 @@ monitoring/health_monitor.py gathers the observations (gateway ping, Internet
 probes, whether the setup portal is up) and performs the chosen action.
 """
 
+from collections.abc import Iterable
 from enum import Enum
-from typing import Iterable, Optional
 
 
 class Recovery(Enum):
@@ -34,7 +34,7 @@ def decide_recovery(
     *,
     quiet_hours: bool,
     internet_ok: bool,
-    gateway_ok: Optional[bool],
+    gateway_ok: bool | None,
     ap_mode: bool = False,
 ) -> Recovery:
     """Decide how to recover from a sustained unhealthy state.
@@ -74,9 +74,9 @@ def should_bounce_wifi(
     *,
     ap_mode: bool,
     internet_ok: bool,
-    gateway_ok: Optional[bool],
+    gateway_ok: bool | None,
     unhealthy_seconds: float,
-    seconds_since_last_bounce: Optional[float],
+    seconds_since_last_bounce: float | None,
     unhealthy_threshold_seconds: float,
     upstream_wait_seconds: float,
     local_fault_cooldown_seconds: float,

@@ -10,7 +10,7 @@ chmod +x deployment/quick_start/setup_mbta_controller.sh
 sudo ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
-That script performs the same stages as this document: system packages, timezone, virtualenv, `pip install -e .`, `.env` creation, systemd unit path patching, log directory, service install, optional LED test, and the `charlieboard` command on PATH. Use this guide if you need to install or debug step by step.
+That script performs the same stages as this document: system packages, timezone, virtualenv, `pip install -e ".[pi]"`, `.env` creation, systemd unit path patching, log directory, service install, optional LED test, and the `charlieboard` command on PATH. Use this guide if you need to install or debug step by step.
 
 **Note:** This covers software setup only. For hardware assembly, see the [Hardware Assembly Guide](hardware_assembly_guide.md) first.
 
@@ -78,7 +78,7 @@ rm -rf hardware/
 echo "hardware/" >> .git/info/exclude
 ```
 
-The installer expects to be run from the directory that contains `runtime/startup.py` and `setup.py` (repository root).
+The installer expects to be run from the directory that contains `runtime/startup.py` and `pyproject.toml` (repository root).
 
 ## Step 4: Configure Timezone
 
@@ -108,7 +108,7 @@ The installer creates the venv as your normal user (`SUDO_USER`), not as root.
 ## Step 6: Install Dependencies
 
 ```bash
-pip install -e .
+pip install -e ".[pi]"
 ```
 
 Verify key packages:
@@ -125,7 +125,7 @@ sudo apt install -y build-essential python3-dev
 sudo apt install -y scons swig
 ```
 
-Then retry `pip install -e .` (or `pip install -e . -v` for verbose output).
+Then retry `pip install -e ".[pi]"` (or `pip install -e ".[pi]" -v` for verbose output).
 
 ## Step 7: Set Up Raspberry Pi Connect (Optional but Recommended)
 
@@ -195,10 +195,10 @@ cd ~/CharlieBoard
 source venv/bin/activate
 
 # Edit LED_COUNT in test script if needed
-nano tests/red_test.py
+nano scripts/red_test.py
 
 # Run test (requires sudo for GPIO)
-sudo -E venv/bin/python tests/red_test.py
+sudo -E venv/bin/python scripts/red_test.py
 ```
 
 All LEDs should turn red. Press Ctrl+C to exit.

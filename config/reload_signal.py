@@ -15,24 +15,23 @@ SIGUSR1 are unavailable (e.g. macOS/Windows development).
 import logging
 import os
 import signal
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PID_FILE = os.path.join(_PROJECT_ROOT, 'logs', 'mbta_stream.pid')
+PID_FILE = os.path.join(_PROJECT_ROOT, "logs", "mbta_stream.pid")
 
 # None on platforms without SIGUSR1 (Windows).
-RELOAD_SIGNAL: Optional[int] = getattr(signal, 'SIGUSR1', None)
+RELOAD_SIGNAL: int | None = getattr(signal, "SIGUSR1", None)
 
-_STREAM_SCRIPT_NAME = 'mbta_stream.py'
+_STREAM_SCRIPT_NAME = "mbta_stream.py"
 
 
 def write_pid_file() -> None:
     """Record this process's PID so the web app can signal it."""
     try:
         os.makedirs(os.path.dirname(PID_FILE), exist_ok=True)
-        with open(PID_FILE, 'w', encoding='utf-8') as f:
+        with open(PID_FILE, "w", encoding="utf-8") as f:
             f.write(str(os.getpid()))
     except OSError as e:
         logger.warning("Could not write %s: %s", PID_FILE, e)
@@ -41,7 +40,7 @@ def write_pid_file() -> None:
 def remove_pid_file() -> None:
     """Remove the PID file, but only if it still names this process."""
     try:
-        with open(PID_FILE, 'r', encoding='utf-8') as f:
+        with open(PID_FILE, encoding="utf-8") as f:
             if f.read().strip() != str(os.getpid()):
                 return
         os.remove(PID_FILE)
@@ -52,8 +51,8 @@ def remove_pid_file() -> None:
 def _is_stream_process(pid: int) -> bool:
     """True if /proc says `pid` is running mbta_stream.py."""
     try:
-        with open(f'/proc/{pid}/cmdline', 'rb') as f:
-            cmdline = f.read().decode('utf-8', errors='replace')
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            cmdline = f.read().decode("utf-8", errors="replace")
     except OSError:
         return False
     return _STREAM_SCRIPT_NAME in cmdline
@@ -68,7 +67,7 @@ def notify_settings_changed() -> bool:
     if RELOAD_SIGNAL is None:
         return False
     try:
-        with open(PID_FILE, 'r', encoding='utf-8') as f:
+        with open(PID_FILE, encoding="utf-8") as f:
             pid = int(f.read().strip())
         if not _is_stream_process(pid):
             logger.info("Display process %s not found; settings apply on its next event.", pid)

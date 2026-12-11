@@ -1,12 +1,6 @@
 """Station maps agree with the routes a board is allowed to select."""
-import os
-import sys
-import unittest
 
-current_dir = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.dirname(current_dir)
-if project_root not in sys.path:
-    sys.path.insert(0, project_root)
+import unittest
 
 from config.route_maps import MissingRouteMapsError, require_route_maps
 from config.station_id_maps import station_id_maps

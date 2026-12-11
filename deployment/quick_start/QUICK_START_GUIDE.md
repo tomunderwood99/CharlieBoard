@@ -192,7 +192,7 @@ For detailed troubleshooting, see [Operations & Troubleshooting](../../docs/oper
 
 | Issue | Command |
 |-------|---------|
-| LED test | `sudo -E venv/bin/python tests/red_test.py` |
+| LED test | `sudo -E venv/bin/python scripts/red_test.py` |
 | Service status | `sudo systemctl status mbta_display.service` |
 | View logs | `sudo journalctl -u mbta_display -n 100` |
 | Find IP | `hostname -I` |

@@ -3,17 +3,8 @@
 
 from __future__ import annotations
 
-import math
-import os
-import sys
 import unittest
 from datetime import datetime, timezone
-
-# Add project root to Python path
-current_dir = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.dirname(current_dir)
-if project_root not in sys.path:
-    sys.path.insert(0, project_root)
 
 from config.constants import MS_TO_MPH, SPEED_EMA_ALPHA, SPEED_SPIKE_FACTOR
 from display.speed_estimator import (

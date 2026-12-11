@@ -1,5 +1,6 @@
 # The CharlieBoard
 
+[![CI](https://github.com/tomunderwood99/CharlieBoard/actions/workflows/ci.yml/badge.svg)](https://github.com/tomunderwood99/CharlieBoard/actions/workflows/ci.yml)
 [![Software: MIT](https://img.shields.io/badge/software-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Hardware: CERN-OHL-S](https://img.shields.io/badge/hardware-CERN--OHL--S-0053A1.svg)](https://ohwr.org/project/cernohl/wikis/Documents/CERN-OHL-version-2)
 [![Python Version](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)

@@ -1,22 +1,23 @@
 """Systemd service control for CharlieBoard."""
+
 import subprocess
 import sys
 
-_DISPLAY_SERVICE = 'mbta_display.service'
-_MONITOR_SERVICE = 'mbta_monitor.service'
+_DISPLAY_SERVICE = "mbta_display.service"
+_MONITOR_SERVICE = "mbta_monitor.service"
 
 
 def restart_display_services() -> bool:
     """Restart display and monitor services (used by `charlieboard reboot`).
-    
+
     Returns:
         True if both services restarted successfully, False otherwise
     """
     commands = [
-        ['systemctl', 'restart', _DISPLAY_SERVICE],
-        ['systemctl', 'restart', _MONITOR_SERVICE],
+        ["systemctl", "restart", _DISPLAY_SERVICE],
+        ["systemctl", "restart", _MONITOR_SERVICE],
     ]
-    
+
     for cmd in commands:
         try:
             result = subprocess.run(
@@ -51,6 +52,6 @@ def restart_display_services() -> bool:
                 file=sys.stderr,
             )
             return False
-    
+
     print("Services restarted successfully.")
     return True

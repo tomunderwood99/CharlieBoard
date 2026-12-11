@@ -61,14 +61,16 @@ Maps API station identifiers to human-readable names.
 ```python
 # config/station_id_maps.py
 
+
 def your_line_map():
     return {
-        'API_STATION_ID_1': 'Station Name',
-        'API_STATION_ID_2': 'Station Name',
+        "API_STATION_ID_1": "Station Name",
+        "API_STATION_ID_2": "Station Name",
         # Multiple IDs can map to same station (platforms, directions)
-        'station_platform_1': 'Central Station',
-        'station_platform_2': 'Central Station',
+        "station_platform_1": "Central Station",
+        "station_platform_2": "Central Station",
     }
+
 
 station_id_maps = {
     "YourLine": your_line_map,
@@ -78,8 +80,9 @@ station_id_maps = {
 **Tip:** Create a discovery script to find all station IDs from your API:
 ```python
 import requests
+
 response = requests.get("https://api.yourtransit.com/vehicles")
-station_ids = set(v['stop_id'] for v in response.json()['vehicles'])
+station_ids = set(v["stop_id"] for v in response.json()["vehicles"])
 for sid in sorted(station_ids):
     print(f"'{sid}': 'STATION_NAME',")
 ```
@@ -90,6 +93,7 @@ Maps station names to physical LED positions.
 
 ```python
 # config/station_led_maps.py
+
 
 def your_line_led_map():
     return (
@@ -106,8 +110,9 @@ def your_line_led_map():
             "Station 3": 6,
             "Station 2": 5,
             "Start Station": 4,
-        }
+        },
     )
+
 
 station_led_maps = {
     "YourLine": your_line_led_map,
@@ -141,16 +146,17 @@ Modify `main/mbta_stream.py` for your API:
 class YourTransitStream:
     def poll_vehicles(self):
         response = requests.get(
-            f"{self.api_base}/vehicles",
-            headers={"Authorization": f"Bearer {self.api_key}"}
+            f"{self.api_base}/vehicles", headers={"Authorization": f"Bearer {self.api_key}"}
         )
-        for vehicle in response.json()['data']:
-            self.mode_manager.process_vehicle({
-                'id': vehicle['vehicleId'],
-                'stop_id': vehicle['currentStop']['id'],
-                'current_status': self.map_status(vehicle['status']),
-                'direction_id': 0 if vehicle['direction'] == 'outbound' else 1,
-            })
+        for vehicle in response.json()["data"]:
+            self.mode_manager.process_vehicle(
+                {
+                    "id": vehicle["vehicleId"],
+                    "stop_id": vehicle["currentStop"]["id"],
+                    "current_status": self.map_status(vehicle["status"]),
+                    "direction_id": 0 if vehicle["direction"] == "outbound" else 1,
+                }
+            )
         time.sleep(5)  # Poll interval
 ```
 
@@ -159,11 +165,11 @@ class YourTransitStream:
 ```python
 def map_status(self, api_status):
     return {
-        'APPROACHING': 'INCOMING_AT',
-        'AT_STOP': 'STOPPED_AT',
-        'DEPARTED': 'IN_TRANSIT_TO',
-        'EN_ROUTE': 'IN_TRANSIT_TO',
-    }.get(api_status, 'IN_TRANSIT_TO')
+        "APPROACHING": "INCOMING_AT",
+        "AT_STOP": "STOPPED_AT",
+        "DEPARTED": "IN_TRANSIT_TO",
+        "EN_ROUTE": "IN_TRANSIT_TO",
+    }.get(api_status, "IN_TRANSIT_TO")
 ```
 
 ## Step 5: Create Your Map
@@ -198,19 +204,24 @@ Follow [Map Making with QGIS](map_making_with_qgis.md), substituting your region
 from config.station_id_maps import station_id_maps
 from config.station_led_maps import station_led_maps
 
+
 def validate(line):
     id_map = station_id_maps[line]()
     outbound, inbound = station_led_maps[line]()
-    
+
     id_stations = set(id_map.values())
     led_stations = set(outbound.keys())
-    
+
     missing = id_stations - led_stations
     extra = led_stations - id_stations
-    
-    if missing: print(f"Missing in LED map: {missing}")
-    if extra: print(f"Extra in LED map: {extra}")
-    if not missing and not extra: print("✓ All stations mapped")
+
+    if missing:
+        print(f"Missing in LED map: {missing}")
+    if extra:
+        print(f"Extra in LED map: {extra}")
+    if not missing and not extra:
+        print("✓ All stations mapped")
+
 
 validate("YourLine")
 ```
@@ -224,7 +235,7 @@ curl -H "Authorization: Bearer YOUR_KEY" https://api.yourtransit.com/vehicles
 ### Test LEDs
 
    ```bash
-sudo -E venv/bin/python tests/red_test.py
+sudo -E venv/bin/python scripts/red_test.py
 ```
 
 ## Troubleshooting

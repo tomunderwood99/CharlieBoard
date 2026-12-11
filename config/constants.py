@@ -10,13 +10,13 @@ the application. Grouping them here makes the codebase easier to maintain and tu
 # =============================================================================
 
 # MBTA quiet hours (when train service is minimal/stopped)
-MBTA_QUIET_HOURS_START = 0   # 12:00 AM (midnight)
-MBTA_QUIET_HOURS_END = 6     # 6:00 AM
+MBTA_QUIET_HOURS_START = 0  # 12:00 AM (midnight)
+MBTA_QUIET_HOURS_END = 6  # 6:00 AM
 
 # Default bedtime settings (when display turns off)
 DEFAULT_BEDTIME_START_HOUR = 22  # 10:00 PM
 DEFAULT_BEDTIME_START_MINUTE = 0
-DEFAULT_BEDTIME_END_HOUR = 6     # 6:00 AM
+DEFAULT_BEDTIME_END_HOUR = 6  # 6:00 AM
 DEFAULT_BEDTIME_END_MINUTE = 0
 
 # =============================================================================
@@ -32,8 +32,8 @@ RGB_CHANNELS = 3  # Number of color channels (R, G, B)
 LED_OFF = (0, 0, 0)
 
 # Network status indicator colors
-NETWORK_DISCONNECTED_COLOR = (255, 0, 0)   # Red
-NETWORK_RECONNECTING_COLOR = (0, 0, 255)   # Blue
+NETWORK_DISCONNECTED_COLOR = (255, 0, 0)  # Red
+NETWORK_RECONNECTING_COLOR = (0, 0, 255)  # Blue
 
 # Safe mode indicator color (used when max reboots reached)
 SAFE_MODE_COLOR = (0, 0, 255)  # Blue
@@ -72,11 +72,11 @@ LED_COUNT_ADJUSTMENT = 4
 # Rainbow mode animation
 RAINBOW_ANIMATION_SPEED = 5  # Legacy: wheel steps per vehicle event (no longer used; see below)
 RAINBOW_SECONDS_PER_ROTATION = 10.0  # Time for the rainbow to complete one full revolution
-RAINBOW_FRAME_INTERVAL = 0.05        # Seconds between animation frames (20 fps)
+RAINBOW_FRAME_INTERVAL = 0.05  # Seconds between animation frames (20 fps)
 RAINBOW_WHEEL_POSITIONS = 256
-RAINBOW_WHEEL_SEGMENT_1 = 85   # First color transition boundary
+RAINBOW_WHEEL_SEGMENT_1 = 85  # First color transition boundary
 RAINBOW_WHEEL_SEGMENT_2 = 170  # Second color transition boundary
-RAINBOW_WHEEL_MULTIPLIER = 3   # Color intensity multiplier
+RAINBOW_WHEEL_MULTIPLIER = 3  # Color intensity multiplier
 
 # Speed mode
 # MBTA attributes.speed is meters/second when present; convert before display.
@@ -118,8 +118,8 @@ ERROR_LOG_COOLDOWN_SECONDS = 30
 ERROR_FILE_MAX_AGE_DAYS = 7
 
 # String preview lengths for error logging
-ERROR_DATA_PREVIEW_LENGTH = 500   # Full error data preview
-ERROR_LOG_PREVIEW_LENGTH = 100    # Short error preview in logs
+ERROR_DATA_PREVIEW_LENGTH = 500  # Full error data preview
+ERROR_LOG_PREVIEW_LENGTH = 100  # Short error preview in logs
 
 # =============================================================================
 # SSE STREAM CONSTANTS
@@ -133,8 +133,8 @@ SSE_CHUNK_SIZE = 65536  # 64KB
 # =============================================================================
 
 # Timeout thresholds for health checks
-HEALTH_CHECK_API_TIMEOUT_MINUTES = 2      # Normal hours
-HEALTH_CHECK_LED_TIMEOUT_MINUTES = 2      # Normal hours
+HEALTH_CHECK_API_TIMEOUT_MINUTES = 2  # Normal hours
+HEALTH_CHECK_LED_TIMEOUT_MINUTES = 2  # Normal hours
 HEALTH_CHECK_QUIET_HOURS_TIMEOUT_HOURS = 7  # Extended timeout during quiet hours
 
 # Time before vehicle data is considered stale during quiet hours
@@ -167,7 +167,7 @@ WIFI_BOUNCE_LOCAL_FAULT_COOLDOWN_MINUTES = 10
 # reboots are suppressed until the oldest one ages out.
 HEALTH_MONITOR_MAX_REBOOTS = 3
 HEALTH_MONITOR_REBOOT_WINDOW_HOURS = 6
-HEALTH_MONITOR_REBOOT_HISTORY_FILE = 'logs/health_monitor_reboots.json'
+HEALTH_MONITOR_REBOOT_HISTORY_FILE = "logs/health_monitor_reboots.json"
 
 # Wait time for display service to become available
 DISPLAY_SERVICE_MAX_WAIT_SECONDS = 60
@@ -257,8 +257,8 @@ STREAM_ERROR_RETRY_WAIT_SECONDS = 5
 # =============================================================================
 
 # Log file sizes
-LOG_FILE_MAX_BYTES = 1024 * 1024        # 1MB
-LOG_FILE_MAX_BYTES_SMALL = 512 * 1024   # 512KB for less critical logs
+LOG_FILE_MAX_BYTES = 1024 * 1024  # 1MB
+LOG_FILE_MAX_BYTES_SMALL = 512 * 1024  # 512KB for less critical logs
 LOG_FILE_BACKUP_COUNT = 5
 LOG_FILE_BACKUP_COUNT_SMALL = 3
 

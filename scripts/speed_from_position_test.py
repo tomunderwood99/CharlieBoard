@@ -26,9 +26,9 @@ Caveats (why this is an experiment, not production-ready yet)
 
 Usage
 -----
-  python tests/speed_from_position_test.py
-  python tests/speed_from_position_test.py --route Red --interval 5 --duration 120
-  python tests/speed_from_position_test.py --route Green-B,Green-C,Green-D,Green-E
+  python scripts/speed_from_position_test.py
+  python scripts/speed_from_position_test.py --route Red --interval 5 --duration 120
+  python scripts/speed_from_position_test.py --route Green-B,Green-C,Green-D,Green-E
 
 Requires MBTA_API_KEY in the environment (or --api-key). Get a free key at
 https://api-v3.mbta.com/
@@ -47,7 +47,6 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
 
 # Add project root to Python path (same pattern as keepalive_test.py)
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -58,8 +57,8 @@ if project_root not in sys.path:
 # Shared estimator helpers (haversine / MS_TO_MPH). Fall back if display
 # package is unavailable in a stripped checkout.
 try:
+    from config.constants import MAX_VEHICLE_SPEED_MPH, MS_TO_MPH
     from display.speed_estimator import haversine_meters, parse_updated_at
-    from config.constants import MS_TO_MPH, MAX_VEHICLE_SPEED_MPH
 except Exception:
     MAX_VEHICLE_SPEED_MPH = 50
     MS_TO_MPH = 2.2369362921
@@ -70,13 +69,10 @@ except Exception:
         phi1, phi2 = math.radians(lat1), math.radians(lat2)
         dphi = math.radians(lat2 - lat1)
         dlambda = math.radians(lon2 - lon1)
-        a = (
-            math.sin(dphi / 2) ** 2
-            + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
-        )
+        a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
         return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(a))
 
-    def parse_updated_at(value: Optional[str]) -> Optional[float]:
+    def parse_updated_at(value: str | None) -> float | None:
         """Parse MBTA updated_at (ISO-8601) to a unix timestamp, or None."""
         if not value:
             return None
@@ -88,6 +84,7 @@ except Exception:
         except (TypeError, ValueError):
             return None
 
+
 VEHICLES_URL = "https://api-v3.mbta.com/vehicles"
 
 
@@ -96,23 +93,23 @@ class PositionSample:
     lat: float
     lon: float
     t: float  # unix seconds used for Δt
-    updated_at: Optional[str]
-    api_speed_ms: Optional[float]
-    status: Optional[str]
-    label: Optional[str]
+    updated_at: str | None
+    api_speed_ms: float | None
+    status: str | None
+    label: str | None
 
 
 @dataclass
 class SpeedEstimate:
     vehicle_id: str
-    label: Optional[str]
-    status: Optional[str]
+    label: str | None
+    status: str | None
     distance_m: float
     dt_s: float
     estimated_mph: float
     estimated_ms: float
-    api_speed_ms: Optional[float]
-    api_speed_mph: Optional[float]
+    api_speed_ms: float | None
+    api_speed_mph: float | None
     poll_time: float
 
 
@@ -122,7 +119,7 @@ class MonitorStats:
     vehicle_sightings: int = 0
     with_latlon: int = 0
     with_api_speed: int = 0
-    estimates: List[SpeedEstimate] = field(default_factory=list)
+    estimates: list[SpeedEstimate] = field(default_factory=list)
     skipped_same_timestamp: int = 0
     skipped_dt_out_of_range: int = 0
     skipped_no_movement_pair: int = 0
@@ -133,7 +130,7 @@ class SpeedFromPositionMonitor:
 
     def __init__(
         self,
-        api_key: Optional[str],
+        api_key: str | None,
         route: str,
         interval: float = 5.0,
         min_dt: float = 2.0,
@@ -148,16 +145,16 @@ class SpeedFromPositionMonitor:
         self.max_dt = max_dt
         self.max_plausible_mph = max_plausible_mph
         self.quiet = quiet
-        self.prev: Dict[str, PositionSample] = {}
+        self.prev: dict[str, PositionSample] = {}
         self.stats = MonitorStats()
 
-    def _headers(self) -> Dict[str, str]:
-        headers: Dict[str, str] = {"Accept": "application/vnd.api+json"}
+    def _headers(self) -> dict[str, str]:
+        headers: dict[str, str] = {"Accept": "application/vnd.api+json"}
         if self.api_key:
             headers["x-api-key"] = self.api_key
         return headers
 
-    def fetch_vehicles(self) -> List[dict]:
+    def fetch_vehicles(self) -> list[dict]:
         params = urllib.parse.urlencode(
             {
                 "filter[route]": self.route,
@@ -176,7 +173,7 @@ class SpeedFromPositionMonitor:
 
     def _sample_from_vehicle(
         self, vehicle: dict, wall_time: float
-    ) -> Optional[Tuple[str, PositionSample]]:
+    ) -> tuple[str, PositionSample] | None:
         vehicle_id = vehicle.get("id")
         attrs = vehicle.get("attributes") or {}
         lat = attrs.get("latitude")
@@ -199,7 +196,7 @@ class SpeedFromPositionMonitor:
 
     def _estimate(
         self, vehicle_id: str, prev: PositionSample, curr: PositionSample, poll_time: float
-    ) -> Optional[SpeedEstimate]:
+    ) -> SpeedEstimate | None:
         dt = curr.t - prev.t
         if dt <= 0:
             self.stats.skipped_same_timestamp += 1
@@ -228,9 +225,9 @@ class SpeedFromPositionMonitor:
             poll_time=poll_time,
         )
 
-    def process_poll(self, vehicles: List[dict], poll_time: float) -> List[SpeedEstimate]:
+    def process_poll(self, vehicles: list[dict], poll_time: float) -> list[SpeedEstimate]:
         self.stats.polls += 1
-        estimates: List[SpeedEstimate] = []
+        estimates: list[SpeedEstimate] = []
         seen_ids = set()
 
         for vehicle in vehicles:
@@ -272,9 +269,7 @@ class SpeedFromPositionMonitor:
 
         api_part = "api=null"
         if est.api_speed_ms is not None:
-            api_part = (
-                f"api={est.api_speed_ms:5.2f} m/s ({est.api_speed_mph:5.1f} mph)"
-            )
+            api_part = f"api={est.api_speed_ms:5.2f} m/s ({est.api_speed_mph:5.1f} mph)"
 
         return (
             f"  {est.vehicle_id:>12s} label={label:<6s} {status:<16s} "
@@ -319,7 +314,12 @@ class SpeedFromPositionMonitor:
 
                 try:
                     vehicles = self.fetch_vehicles()
-                except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as exc:
+                except (
+                    urllib.error.URLError,
+                    urllib.error.HTTPError,
+                    TimeoutError,
+                    json.JSONDecodeError,
+                ) as exc:
                     print(f"[{stamp}] Poll #{poll_index}: request failed: {exc}")
                     next_poll = start + poll_index * self.interval
                     continue
@@ -332,9 +332,7 @@ class SpeedFromPositionMonitor:
                     and (v.get("attributes") or {}).get("longitude") is not None
                 )
                 with_speed = sum(
-                    1
-                    for v in vehicles
-                    if (v.get("attributes") or {}).get("speed") is not None
+                    1 for v in vehicles if (v.get("attributes") or {}).get("speed") is not None
                 )
 
                 print(
@@ -369,14 +367,8 @@ class SpeedFromPositionMonitor:
         if s.vehicle_sightings:
             latlon_pct = 100.0 * s.with_latlon / s.vehicle_sightings
             api_pct = 100.0 * s.with_api_speed / s.vehicle_sightings
-            print(
-                f"With lat/lon:          {s.with_latlon} "
-                f"({latlon_pct:.1f}% of sightings)"
-            )
-            print(
-                f"With API speed:        {s.with_api_speed} "
-                f"({api_pct:.1f}% of sightings)"
-            )
+            print(f"With lat/lon:          {s.with_latlon} ({latlon_pct:.1f}% of sightings)")
+            print(f"With API speed:        {s.with_api_speed} ({api_pct:.1f}% of sightings)")
 
         print(f"Speed estimates:       {len(s.estimates)}")
         print(f"Skipped (no prior):    {s.skipped_no_movement_pair}")
@@ -396,15 +388,18 @@ class SpeedFromPositionMonitor:
         ]
 
         print("\nEstimated speed (mph):")
-        print(f"  n / mean / median:   {len(mph_values)} / "
-              f"{_mean(mph_values):.1f} / {_median(mph_values):.1f}")
+        print(
+            f"  n / mean / median:   {len(mph_values)} / "
+            f"{_mean(mph_values):.1f} / {_median(mph_values):.1f}"
+        )
         print(f"  min / max:           {_min(mph_values):.1f} / {_max(mph_values):.1f}")
         print(f"  moving (≥1 mph):     {len(moving)} ({100 * len(moving) / len(mph_values):.1f}%)")
         print(f"  spikes (>{self.max_plausible_mph:g} mph): {len(spikes)}")
         print(f"  STOPPED_AT but ≥1:   {len(stopped_status)}")
 
         compared = [
-            e for e in s.estimates
+            e
+            for e in s.estimates
             if e.api_speed_ms is not None and e.estimated_mph <= self.max_plausible_mph
         ]
         if compared:
@@ -415,10 +410,13 @@ class SpeedFromPositionMonitor:
             ]
             abs_err_mph = [err * MS_TO_MPH for err in abs_err_ms]
             print(f"\nAPI comparison (n={len(compared)}, speed in m/s):")
-            print(f"  mean |est−api|:      {_mean(abs_err_ms):.2f} m/s "
-                  f"({_mean(abs_err_mph):.1f} mph)")
-            print(f"  median |est−api|:    {_median(abs_err_ms):.2f} m/s "
-                  f"({_median(abs_err_mph):.1f} mph)")
+            print(
+                f"  mean |est−api|:      {_mean(abs_err_ms):.2f} m/s ({_mean(abs_err_mph):.1f} mph)"
+            )
+            print(
+                f"  median |est−api|:    {_median(abs_err_ms):.2f} m/s "
+                f"({_median(abs_err_mph):.1f} mph)"
+            )
             print("  (Use Green Line routes to get meaningful API comparison.)")
         else:
             print(
@@ -447,11 +445,11 @@ class SpeedFromPositionMonitor:
         print(f"{'=' * 78}\n")
 
 
-def _mean(values: List[float]) -> float:
+def _mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else float("nan")
 
 
-def _median(values: List[float]) -> float:
+def _median(values: list[float]) -> float:
     if not values:
         return float("nan")
     ordered = sorted(values)
@@ -461,19 +459,18 @@ def _median(values: List[float]) -> float:
     return 0.5 * (ordered[mid - 1] + ordered[mid])
 
 
-def _min(values: List[float]) -> float:
+def _min(values: list[float]) -> float:
     return min(values) if values else float("nan")
 
 
-def _max(values: List[float]) -> float:
+def _max(values: list[float]) -> float:
     return max(values) if values else float("nan")
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Estimate MBTA train speeds from successive lat/lon samples "
-            "(REST poll of /vehicles)."
+            "Estimate MBTA train speeds from successive lat/lon samples (REST poll of /vehicles)."
         )
     )
     parser.add_argument(

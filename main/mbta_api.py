@@ -3,6 +3,7 @@
 Kept separate from mbta_stream so tests can call them without importing the
 LED stack.
 """
+
 import requests
 
 

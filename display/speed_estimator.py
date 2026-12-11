@@ -11,7 +11,6 @@ import math
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Dict, Optional
 
 from config.constants import (
     LINE_MAX_SPEED_MPH,
@@ -31,14 +30,11 @@ def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     dphi = math.radians(lat2 - lat1)
     dlambda = math.radians(lon2 - lon1)
-    a = (
-        math.sin(dphi / 2) ** 2
-        + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
-    )
+    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2) ** 2
     return 2 * EARTH_RADIUS_M * math.asin(math.sqrt(a))
 
 
-def parse_updated_at(value: Optional[str]) -> Optional[float]:
+def parse_updated_at(value: str | None) -> float | None:
     """Parse MBTA updated_at (ISO-8601) to a unix timestamp, or None."""
     if not value:
         return None
@@ -70,8 +66,8 @@ class _PositionSample:
 
 @dataclass
 class _VehicleState:
-    last_sample: Optional[_PositionSample] = None
-    ema_mph: Optional[float] = None
+    last_sample: _PositionSample | None = None
+    ema_mph: float | None = None
 
 
 # Ignore haversine noise / identical GPS between updates (meters)
@@ -92,7 +88,7 @@ class SpeedEstimator:
         self.max_dt = max_dt
         self.ema_alpha = ema_alpha
         self.spike_factor = spike_factor
-        self._state: Dict[str, _VehicleState] = {}
+        self._state: dict[str, _VehicleState] = {}
 
     def forget(self, vehicle_id: str) -> None:
         """Drop history for a vehicle that left the stream."""
@@ -102,7 +98,7 @@ class SpeedEstimator:
         """Drop all vehicle history (e.g. quiet-hours wipe)."""
         self._state.clear()
 
-    def _dt_for_pair(self, prev: _PositionSample, curr: _PositionSample) -> Optional[float]:
+    def _dt_for_pair(self, prev: _PositionSample, curr: _PositionSample) -> float | None:
         """Prefer updated_at Δt; fall back to wall clock when that is out of window.
 
         MBTA often re-emits vehicle SSE events with the same updated_at (Δt ≤ 0)
@@ -116,7 +112,9 @@ class SpeedEstimator:
             return wall_dt
         return None
 
-    def resolve(self, vehicle_data: dict, route: str, wall_time: Optional[float] = None) -> Optional[float]:
+    def resolve(
+        self, vehicle_data: dict, route: str, wall_time: float | None = None
+    ) -> float | None:
         """Return display speed in mph, or None if unknown.
 
         Args:
@@ -137,12 +135,10 @@ class SpeedEstimator:
         lon = attrs.get("longitude")
         sample_t = parse_updated_at(attrs.get("updated_at")) or now
 
-        sample: Optional[_PositionSample] = None
+        sample: _PositionSample | None = None
         if lat is not None and lon is not None:
             try:
-                sample = _PositionSample(
-                    lat=float(lat), lon=float(lon), t=sample_t, wall_t=now
-                )
+                sample = _PositionSample(lat=float(lat), lon=float(lon), t=sample_t, wall_t=now)
             except (TypeError, ValueError):
                 sample = None
 
@@ -208,7 +204,5 @@ class SpeedEstimator:
             # departures aren't lagged by blending up from zero.
             state.ema_mph = raw_mph
         else:
-            state.ema_mph = (
-                self.ema_alpha * raw_mph + (1.0 - self.ema_alpha) * state.ema_mph
-            )
+            state.ema_mph = self.ema_alpha * raw_mph + (1.0 - self.ema_alpha) * state.ema_mph
         return state.ema_mph

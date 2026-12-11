@@ -220,7 +220,7 @@ cleanup_on_error() {
     echo -e "${YELLOW}Troubleshooting Tips:${NC}"
     echo "  • Check the error message above for specific details"
     echo "  • For Python package errors, try manually:"
-    echo -e "    ${BLUE}source venv/bin/activate && pip install -e .${NC}"
+    echo -e "    ${BLUE}source venv/bin/activate && pip install -e \".[pi]\"${NC}"
     echo "  • Ensure all system dependencies are installed:"
     echo -e "    ${BLUE}sudo apt-get install python3-dev build-essential${NC}"
     echo -e "  • Check system logs: ${BLUE}journalctl -xe${NC}"
@@ -286,8 +286,8 @@ fi
 log_success "Running as user: $ACTUAL_USER"
 
 # Verify we're in the correct directory
-if [ ! -f "runtime/startup.py" ] || [ ! -f "setup.py" ]; then
-    log_error "Cannot find required files (runtime/startup.py, setup.py)"
+if [ ! -f "runtime/startup.py" ] || [ ! -f "pyproject.toml" ]; then
+    log_error "Cannot find required files (runtime/startup.py, pyproject.toml)"
     log_error "Please run this script from the mbta_led_controller root directory"
     exit 1
 fi
@@ -516,7 +516,7 @@ echo "  Progress will be shown below as packages are installed..."
 echo ""
 
 # Run pip install with filtered output to show progress
-sudo -u "$ACTUAL_USER" "$VENV_PATH/bin/pip" install -e "$PROJECT_DIR" 2>&1 | tee /tmp/pip_install.log | while IFS= read -r line; do
+sudo -u "$ACTUAL_USER" "$VENV_PATH/bin/pip" install -e "$PROJECT_DIR[pi]" 2>&1 | tee /tmp/pip_install.log | while IFS= read -r line; do
     # Show collecting packages (indicates what's being installed)
     if echo "$line" | grep -q "^Collecting"; then
         echo "  📦 $line"
@@ -541,7 +541,7 @@ if [ ${PIPESTATUS[0]} -ne 0 ]; then
     echo -e "${YELLOW}Common solutions:${NC}"
     echo -e "  • Install build dependencies: ${BLUE}sudo apt-get install -y build-essential python3-dev${NC}"
     echo -e "  • For rpi_ws281x issues: ${BLUE}sudo apt-get install -y scons swig${NC}"
-    echo -e "  • Try manual install: ${BLUE}source $VENV_PATH/bin/activate && pip install -e . -v${NC}"
+    echo -e "  • Try manual install: ${BLUE}source $VENV_PATH/bin/activate && pip install -e \".[pi]\" -v${NC}"
     exit 1
 fi
 
@@ -778,10 +778,10 @@ run_test=${run_test:-Y}
 if [ "$run_test" = "y" ] || [ "$run_test" = "Y" ]; then
     log_info "Running LED test (press Ctrl+C to stop)..."
     echo ""
-    if [ -f "tests/red_test.py" ]; then
-        sudo -E "$VENV_PATH/bin/python" tests/red_test.py || log_warning "LED test failed or was interrupted"
+    if [ -f "scripts/red_test.py" ]; then
+        sudo -E "$VENV_PATH/bin/python" scripts/red_test.py || log_warning "LED test failed or was interrupted"
     else
-        log_error "LED test script not found at tests/red_test.py"
+        log_error "LED test script not found at scripts/red_test.py"
     fi
 else
     log_info "Skipping LED test"

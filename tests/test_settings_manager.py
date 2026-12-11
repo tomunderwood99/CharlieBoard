@@ -1,4 +1,5 @@
 """Settings file writes and reload decisions."""
+
 import os
 import shutil
 import tempfile
@@ -22,8 +23,8 @@ class TestRenderEnvText(unittest.TestCase):
 class TestSaveSettings(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp()
-        self.env_path = os.path.join(self.temp_dir, '.env')
-        with open(self.env_path, 'w') as handle:
+        self.env_path = os.path.join(self.temp_dir, ".env")
+        with open(self.env_path, "w") as handle:
             handle.write("# keep me\n")
             handle.write("CUSTOM_KEY=hello\n")
             handle.write("ROUTE=Red\n")
@@ -34,20 +35,20 @@ class TestSaveSettings(unittest.TestCase):
         shutil.rmtree(self.temp_dir)
 
     def test_comment_and_custom_key_survive_a_brightness_change(self):
-        self.assertTrue(self.manager.patch_settings({'brightness': 0.5}))
+        self.assertTrue(self.manager.patch_settings({"brightness": 0.5}))
         with open(self.env_path) as handle:
             text = handle.read()
         self.assertIn("# keep me\n", text)
         self.assertIn("CUSTOM_KEY=hello\n", text)
         self.assertIn("BRIGHTNESS=0.5\n", text)
-        self.assertEqual(self.manager.load_settings()['brightness'], 0.5)
-        self.assertEqual(self.manager.load_settings()['route'], 'Red')
+        self.assertEqual(self.manager.load_settings()["brightness"], 0.5)
+        self.assertEqual(self.manager.load_settings()["route"], "Red")
 
     def test_failed_replace_leaves_the_original_file(self):
         with open(self.env_path) as handle:
             original = handle.read()
-        with patch('config.settings.os.replace', side_effect=OSError('disk full')):
-            self.assertFalse(self.manager.patch_settings({'brightness': 0.25}))
+        with patch("config.settings.os.replace", side_effect=OSError("disk full")):
+            self.assertFalse(self.manager.patch_settings({"brightness": 0.25}))
         with open(self.env_path) as handle:
             self.assertEqual(handle.read(), original)
 
@@ -55,39 +56,39 @@ class TestSaveSettings(unittest.TestCase):
 class TestCheckAndReload(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.mkdtemp()
-        self.env_path = os.path.join(self.temp_dir, '.env')
+        self.env_path = os.path.join(self.temp_dir, ".env")
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir)
 
     def _write(self, brightness):
-        with open(self.env_path, 'w') as handle:
+        with open(self.env_path, "w") as handle:
             handle.write(f"ROUTE=Red\nBRIGHTNESS={brightness}\n")
 
     def test_missing_file_returns_none_and_logs_once(self):
-        missing = os.path.join(self.temp_dir, 'no-such.env')
+        missing = os.path.join(self.temp_dir, "no-such.env")
         manager = SettingsManager(env_file=missing)
-        with self.assertLogs('config.settings', level='ERROR') as logs:
+        with self.assertLogs("config.settings", level="ERROR") as logs:
             self.assertIsNone(manager.check_and_reload())
-        self.assertTrue(any('missing' in line.lower() for line in logs.output))
-        with self.assertNoLogs('config.settings', level='ERROR'):
+        self.assertTrue(any("missing" in line.lower() for line in logs.output))
+        with self.assertNoLogs("config.settings", level="ERROR"):
             self.assertIsNone(manager.check_and_reload())
 
     def test_unchanged_file_returns_none(self):
-        self._write('1.0')
+        self._write("1.0")
         manager = SettingsManager(env_file=self.env_path)
         manager.load_settings()
         self.assertIsNone(manager.check_and_reload())
 
     def test_newer_mtime_returns_the_new_settings(self):
-        self._write('1.0')
+        self._write("1.0")
         manager = SettingsManager(env_file=self.env_path)
         manager.load_settings()
-        self._write('0.2')
+        self._write("0.2")
         # The rewrite can land in the same mtime second as the first write.
         later = os.path.getmtime(self.env_path) + 1
         os.utime(self.env_path, (later, later))
         settings = manager.check_and_reload()
         self.assertIsNotNone(settings)
-        self.assertEqual(settings['brightness'], 0.2)
+        self.assertEqual(settings["brightness"], 0.2)
         self.assertIsNone(manager.check_and_reload())

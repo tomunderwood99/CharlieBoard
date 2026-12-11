@@ -29,9 +29,9 @@ def blue_led_map():
 def orange_led_map():
     return (
         # Mapping for one direction of travel (Southbound towards Forest Hills)
-        {"Oak Grove": 19, "Malden Center": 18, "Wellington": 17, "Assembly": 16, "Sullivan Square": 15, "Community College": 14, "North Station": 13, "Haymarket": 12, "State": 11, "Downtown Crossing": 10, "Chinatown": 9, "Tufts Medical Center": 8, "Back Bay": 7, "Massachusetts Ave": 6, "Ruggles": 5, "Roxbury Crossing": 4, "Jackson Square": 3, "Stony Brook": 2, "Green Street": 1, "Forest Hills": 0},
+        {"Oak Grove": 19, "Malden Center": 18, "Wellington": 17, "Assembly": 16, "Sullivan Square": 15, "Community College": 14, "North Station": 13, "Haymarket": 12, "State": 11, "Downtown Crossing": 10, "Chinatown": 9, "Tufts Medical Center": 8, "Back Bay": 7, "Massachusetts Avenue": 6, "Ruggles": 5, "Roxbury Crossing": 4, "Jackson Square": 3, "Stony Brook": 2, "Green Street": 1, "Forest Hills": 0},
         # Mapping for the opposite direction of travel (Northbound towards Oak Grove)
-        {"Oak Grove": 20, "Malden Center": 21, "Wellington": 22, "Assembly": 23, "Sullivan Square": 24, "Community College": 25, "North Station": 26, "Haymarket": 27, "State": 28, "Downtown Crossing": 29, "Chinatown": 30, "Tufts Medical Center": 31, "Back Bay": 32, "Massachusetts Ave": 33, "Ruggles": 34, "Roxbury Crossing": 35, "Jackson Square": 36, "Stony Brook": 37, "Green Street": 38, "Forest Hills": 39}
+        {"Oak Grove": 20, "Malden Center": 21, "Wellington": 22, "Assembly": 23, "Sullivan Square": 24, "Community College": 25, "North Station": 26, "Haymarket": 27, "State": 28, "Downtown Crossing": 29, "Chinatown": 30, "Tufts Medical Center": 31, "Back Bay": 32, "Massachusetts Avenue": 33, "Ruggles": 34, "Roxbury Crossing": 35, "Jackson Square": 36, "Stony Brook": 37, "Green Street": 38, "Forest Hills": 39}
     )
 
 def green_b_led_map():
@@ -65,6 +65,19 @@ def green_e_led_map():
         # Mapping for the opposite direction of travel (Westbound towards Heath Street)
         {"Heath Street": 33, "Back of the Hill": 32, "Riverway": 31, "Mission Park": 30, "Fenwood Road": 29, "Brigham Circle": 28, "Longwood Medical Area": 27, "Museum of Fine Arts": 26, "Northeastern University": 25, "Symphony": 24, "Prudential": 23, "Copley": 22, "Arlington": 21, "Boylston": 20, "Park Street": 19, "Government Center": 18, "Lechmere": 17}
     )
+
+# Green-All is the combined Green Line board (B, C, D, and E on one strip).
+# It is not selectable yet. Before adding "Green-All" to this dict, to
+# station_id_maps, and to VALID_ROUTES:
+#   - fill in both directions below for one physical strip
+#   - do not concatenate the branch maps; each branch numbers its own strip from 0
+#   - add the matching stop-id map in config/station_id_maps.py
+#
+# def green_all_led_map():
+#     return (
+#         {},  # outbound: station name -> LED index
+#         {},  # inbound: station name -> LED index
+#     )
 
 # Dictionary mapping line names to their respective LED map functions
 station_led_maps = {

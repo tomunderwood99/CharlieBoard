@@ -643,6 +643,17 @@ def green_e_line_map():
             'place-mdftf': 'Medford/Tufts',
             '70512': 'Medford/Tufts',
             '70511': 'Medford/Tufts'}
+# Green-All is the combined Green Line board and is not selectable yet.
+# A LED map alone is not enough: stop ids have to resolve to the same station
+# names the LED map uses. When both exist, add "Green-All" here, in
+# station_led_maps, and in VALID_ROUTES. See the placeholder in
+# config/station_led_maps.py for why the branch maps cannot be concatenated.
+#
+# def green_all_line_map():
+#     return {
+#         # 'stop-id': 'Station Name',
+#     }
+
 # Dictionary mapping line names to their respective map functions
 station_id_maps = {
     "Red": red_line_map,

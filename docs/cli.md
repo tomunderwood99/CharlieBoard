@@ -72,7 +72,9 @@ charlieboard set color max_occupancy 255 128 0
 sudo charlieboard set route Green-B
 ```
 
-Valid routes: `Red`, `Blue`, `Orange`, `Green-All`, `Green-B`, `Green-C`, `Green-D`, `Green-E`.
+Valid routes: `Red`, `Blue`, `Orange`, `Green-B`, `Green-C`, `Green-D`, `Green-E`.
+
+Green-All (one board for every Green branch) is planned and not selectable until `station_led_maps` and `station_id_maps` both have an entry for it.
 
 Route changes require restarting services (station maps and the MBTA stream filter are set at startup). The CLI restarts `mbta_display` and `mbta_monitor` automatically after saving. Use `sudo` if `systemctl restart` needs elevated permissions.
 

@@ -366,24 +366,26 @@ echo "Available MBTA Lines:"
 echo "  1) Red"
 echo "  2) Blue"
 echo "  3) Orange"
-echo "  4) Green-All (in development)"
-echo "  5) Green-B"
-echo "  6) Green-C"
-echo "  7) Green-D"
-echo "  8) Green-E"
+echo "  4) Green-B"
+echo "  5) Green-C"
+echo "  6) Green-D"
+echo "  7) Green-E"
+# Green-All (combined Green Line board) is not offered yet. It needs both a
+# station LED map and a station ID map laid out for one physical strip; the
+# branch maps cannot be concatenated as-is. When those exist, insert it back
+# as its own menu option and add "Green-All" to VALID_ROUTES.
 while true; do
-    read -p "Select MBTA Line [1-8] (default: 1 - Red): " route_choice
+    read -p "Select MBTA Line [1-7] (default: 1 - Red): " route_choice
     route_choice=${route_choice:-1}
     case $route_choice in
         1) MBTA_ROUTE="Red"; break;;
         2) MBTA_ROUTE="Blue"; break;;
         3) MBTA_ROUTE="Orange"; break;;
-        4) MBTA_ROUTE="Green-All"; break;;
-        5) MBTA_ROUTE="Green-B"; break;;
-        6) MBTA_ROUTE="Green-C"; break;;
-        7) MBTA_ROUTE="Green-D"; break;;
-        8) MBTA_ROUTE="Green-E"; break;;
-        *) log_warning "Invalid selection. Please choose 1-8.";;
+        4) MBTA_ROUTE="Green-B"; break;;
+        5) MBTA_ROUTE="Green-C"; break;;
+        6) MBTA_ROUTE="Green-D"; break;;
+        7) MBTA_ROUTE="Green-E"; break;;
+        *) log_warning "Invalid selection. Please choose 1-7.";;
     esac
 done
 log_success "Route configured: $MBTA_ROUTE"

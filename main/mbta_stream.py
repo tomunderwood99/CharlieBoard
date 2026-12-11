@@ -26,6 +26,7 @@ from config.settings import SettingsManager
 from config.reload_signal import RELOAD_SIGNAL, remove_pid_file, write_pid_file
 from config.station_led_maps import station_led_maps
 from config.station_id_maps import station_id_maps
+from config.route_maps import MissingRouteMapsError, require_route_maps
 from config.validation import validate_vehicle_data
 from config.constants import (
     MAX_CONSECUTIVE_ERRORS,
@@ -112,7 +113,16 @@ class MBTAStream:
         
         self.line = line or self.settings['route']
         
-        # Get station mappings
+        # Get station mappings. A missing map used to raise KeyError, which
+        # startup.py treats like any other crash and reboots the Pi. Fail with
+        # a named error instead. Selectable routes are already filtered by
+        # validate_settings; this guards a direct line= argument and the day a
+        # route such as Green-All is re-enabled before its maps exist.
+        try:
+            require_route_maps(self.line)
+        except MissingRouteMapsError as exc:
+            logger.error("%s", exc)
+            raise
         self.outbound_map, self.inbound_map = station_led_maps[self.line]()
         self.station_maps = {
             'outbound': self.outbound_map,

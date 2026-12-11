@@ -13,9 +13,13 @@ from .constants import (
 
 logger = logging.getLogger(__name__)
 
-# Valid values for settings
-# Note: Green-All is included for future use but requires custom station/LED maps to be implemented
-VALID_ROUTES = {'Red', 'Blue', 'Orange', 'Green-All', 'Green-B', 'Green-C', 'Green-D', 'Green-E'}
+# Valid values for settings.
+# Green-All (one board for every Green branch) is planned but not selectable.
+# Re-enable it here only after both station_led_maps and station_id_maps have
+# a "Green-All" entry. The branch maps cannot be concatenated as-is: LED
+# indices have to be laid out for a single physical strip. See the commented
+# placeholders in those two modules.
+VALID_ROUTES = {'Red', 'Blue', 'Orange', 'Green-B', 'Green-C', 'Green-D', 'Green-E'}
 VALID_DISPLAY_MODES = {'vehicles', 'occupancy', 'speed', 'rainbow'}
 VALID_POWER_STATES = {'on', 'off'}
 TIME_PATTERN = re.compile(r'^([01]\d|2[0-3]):([0-5]\d)$')
@@ -96,10 +100,18 @@ def validate_settings(settings: Dict, defaults: Optional[Dict] = None) -> Dict:
         defaults = DEFAULT_SETTINGS
     validated = defaults.copy()
     
-    # Route validation
+    # Route validation. A route that is set but not selectable (including
+    # Green-All, until its maps exist) falls back to the default so a saved
+    # .env cannot crash-loop the board. A missing route stays quiet.
     route = settings.get('route')
     if route in VALID_ROUTES:
         validated['route'] = route
+    elif route is not None:
+        logger.warning(
+            "Route %r is not selectable; using %r.",
+            route,
+            validated['route'],
+        )
     
     # Display mode validation
     mode = settings.get('display_mode')

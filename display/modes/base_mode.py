@@ -24,8 +24,12 @@ class DisplayModeBase(ABC):
         self.station_id_map = station_id_map
         self.settings = settings
         self.led_colors = [LED_OFF] * led_count  # Initialize all LEDs to off
-        # Track vehicle positions
+        # vehicle id -> LED index, or None when the last update had no resolvable stop
         self.vehicle_positions = {}
+        # vehicle id -> last payload, so a shared LED can be repainted after one train leaves
+        self.tracked_vehicles = {}
+        # LED index -> vehicle ids at that index, last entry is the one currently shown
+        self._occupants = {}
     
     # Animated modes set this to a number of seconds between frames. The
     # ModeManager then calls tick() on that cadence, independent of vehicle
@@ -51,22 +55,26 @@ class DisplayModeBase(ABC):
             vehicle_data: Dictionary containing vehicle data from MBTA API
         """
         vehicle_id = vehicle_data.get('id')
-        
-        # Clear previous position if vehicle moved
-        if vehicle_id in self.vehicle_positions:
-            old_position = self.vehicle_positions[vehicle_id]
-            if old_position is not None:
-                self.led_colors[old_position] = LED_OFF
-        
-        # Get new LED position
         led_position = self.get_vehicle_led_position(vehicle_data)
-        if led_position is not None:
-            # Let the specific mode determine the color
-            color = self.set_vehicle_led_color(vehicle_data, led_position)
-            if color is not None:
-                self.led_colors[led_position] = color
-            # Store new position
+        old_position = self.vehicle_positions.get(vehicle_id) if vehicle_id is not None else None
+
+        if vehicle_id is not None:
+            self.tracked_vehicles[vehicle_id] = vehicle_data
+            # None means this update had no resolvable stop. Leaving the old
+            # index stored made the next update treat a dark LED as still occupied.
             self.vehicle_positions[vehicle_id] = led_position
+
+        if vehicle_id is not None and old_position is not None and old_position != led_position:
+            self._release_led(vehicle_id, old_position)
+
+        if led_position is None:
+            return
+
+        if vehicle_id is not None:
+            self._claim_led(vehicle_id, led_position)
+        color = self.set_vehicle_led_color(vehicle_data, led_position)
+        if color is not None:
+            self.led_colors[led_position] = color
     
     @abstractmethod
     def set_vehicle_led_color(self, vehicle_data: Dict[str, Any], led_position: int) -> Optional[Tuple[int, int, int]]:
@@ -93,6 +101,39 @@ class DisplayModeBase(ABC):
         """
         pass
     
+    def _claim_led(self, vehicle_id: str, position: int) -> None:
+        """Record that this vehicle is showing at ``position``.
+
+        The last claimant is the color on the LED. Re-claiming moves the
+        vehicle to the end so a status change wins over an older train.
+        """
+        occupants = self._occupants.setdefault(position, [])
+        if vehicle_id in occupants:
+            occupants.remove(vehicle_id)
+        occupants.append(vehicle_id)
+
+    def _release_led(self, vehicle_id: str, position: int) -> None:
+        """Drop this vehicle from ``position`` and repaint whoever remains.
+
+        Turning the LED off unconditionally used to darken a second train
+        that was still stopped at the same station.
+        """
+        occupants = self._occupants.get(position)
+        if occupants and vehicle_id in occupants:
+            occupants.remove(vehicle_id)
+        if not occupants:
+            self._occupants.pop(position, None)
+            if 0 <= position < len(self.led_colors):
+                self.led_colors[position] = LED_OFF
+            return
+        shown_id = occupants[-1]
+        shown = self.tracked_vehicles.get(shown_id)
+        if shown is None:
+            self.led_colors[position] = LED_OFF
+            return
+        color = self.set_vehicle_led_color(shown, position)
+        self.led_colors[position] = color if color is not None else LED_OFF
+
     def get_vehicle_led_position(self, vehicle_data: Dict[str, Any]) -> Optional[int]:
         """Get the LED position for a vehicle based on its stop data.
         
@@ -121,11 +162,12 @@ class DisplayModeBase(ABC):
             vehicle_data: Dictionary containing vehicle data
         """
         vehicle_id = vehicle_data.get('id')
-        if vehicle_id in self.vehicle_positions:
-            position = self.vehicle_positions[vehicle_id]
-            if position is not None:
-                self.led_colors[position] = LED_OFF
-            del self.vehicle_positions[vehicle_id]
+        if vehicle_id is None or vehicle_id not in self.vehicle_positions:
+            return
+        position = self.vehicle_positions.pop(vehicle_id)
+        self.tracked_vehicles.pop(vehicle_id, None)
+        if position is not None:
+            self._release_led(vehicle_id, position)
     
     def get_led_colors(self) -> List[Tuple[int, int, int]]:
         """Get the current LED colors for the strip.
@@ -139,6 +181,8 @@ class DisplayModeBase(ABC):
         """Clear all LEDs in the display and reset vehicle positions."""
         self.led_colors = [LED_OFF] * self.led_count
         self.vehicle_positions = {}
+        self.tracked_vehicles = {}
+        self._occupants = {}
     
     def update_settings(self, new_settings: Dict[str, Any]) -> None:
         """Update the mode's settings.

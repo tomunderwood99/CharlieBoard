@@ -177,7 +177,7 @@ SHOW_DEBUGGER_OPTIONS=false
 DEBUGGER=[]
 ```
 
-Get a free API key at [api-v3.mbta.com](https://api-v3.mbta.com/). For `ROUTE`, the installer offers Red, Blue, Orange, Green-All, Green-B, Green-C, Green-D, and Green-E.
+Get a free API key at [api-v3.mbta.com](https://api-v3.mbta.com/). For `ROUTE`, the installer offers Red, Blue, Orange, Green-B, Green-C, Green-D, and Green-E. Green-All (one board for every Green branch) is planned and not selectable until both station maps exist.
 
 ## Step 9: Configure LED Mappings (Optional)
 

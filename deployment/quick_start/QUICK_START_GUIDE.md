@@ -205,6 +205,32 @@ For detailed troubleshooting, see [Operations & Troubleshooting](../../docs/oper
 
 ---
 
+## Uninstall and Reinstall
+
+```bash
+sudo ./deployment/quick_start/uninstall_mbta_controller.sh [flags]
+```
+
+| Flag | Effect |
+|------|--------|
+| *(none)* | Removes the systemd units, `/etc/profile.d/mbta_led_controller.sh`, `/etc/sudoers.d/charlieboard`, legacy `.bashrc` aliases, `venv/` and `*.egg-info`. |
+| `--remove-config` | Also deletes your configuration (settings, `.env`). |
+| `--remove-logs` | Also deletes the logs. |
+| `--remove-wifi-helper` | Also removes the headless WiFi helper and its service. |
+| `-y` | Skip confirmation prompts. |
+
+**Remove everything:**
+
+```bash
+sudo ./deployment/quick_start/uninstall_mbta_controller.sh --remove-config --remove-logs --remove-wifi-helper -y
+```
+
+**Not removed:** the repo checkout, apt packages, the timezone setting, and anything in NetworkManager (your saved WiFi networks and the `Hotspot` profile). It is not a full wipe; reflash the SD card for that.
+
+**Before reinstalling:** confirm the Pi has your real WiFi saved and you can SSH in. Skip `--remove-wifi-helper` unless you are sure, because without the helper there is no recovery AP if the network drops. Then rerun `setup_mbta_controller.sh` (see [Step 2](#step-2-run-setup-script)).
+
+---
+
 ## What Gets Installed
 
 ### System Packages

@@ -63,7 +63,7 @@ Not by default. Options:
 
 ### How do I update the software?
 ```bash
-cd ~/mbta_led_controller
+cd ~/CharlieBoard
 git pull
 sudo systemctl restart mbta_display.service
 ```

@@ -3,7 +3,7 @@
 [![CI](https://github.com/tomunderwood99/CharlieBoard/actions/workflows/ci.yml/badge.svg)](https://github.com/tomunderwood99/CharlieBoard/actions/workflows/ci.yml)
 [![Software: MIT](https://img.shields.io/badge/software-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Hardware: CERN-OHL-S](https://img.shields.io/badge/hardware-CERN--OHL--S-0053A1.svg)](https://ohwr.org/project/cernohl/wikis/Documents/CERN-OHL-version-2)
-[![Python Version](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
+[![Python Version](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Hardware: Raspberry Pi](https://img.shields.io/badge/hardware-Raspberry%20Pi%20Zero%202W-C51A4A.svg)](https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/)
 [![Contributions Welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat)](https://github.com/tomunderwood99/CharlieBoard/issues)
 
@@ -56,6 +56,40 @@ The setup script will prompt for your MBTA API key and various setting inputs. A
 - **Web Control Interface**: Remote control from any device on your network
 - **Customizable Display**: Adjustable brightness, colors, and display hours
 - **Reliable Operation**: Automatic recovery, health monitoring, and maintenance
+
+## Architecture
+
+`runtime/startup.py` starts two processes: the web app and `main/mbta_stream.py`. The stream reads MBTA vehicle events and hands each one to `ModeManager`, which picks a display mode and sends colors to `LEDController`. Settings live in `.env`. The display reloads them when that file's modification time changes. Health is a shared `logs/metrics.json` file: the display writes it, and the website reads it.
+
+```mermaid
+flowchart LR
+  startup[startup.py] --> web[web_app]
+  startup --> stream[mbta_stream]
+  stream --> modes[ModeManager]
+  modes --> leds[LEDController]
+  envFile[".env"] --> stream
+  stream --> metrics[metrics.json]
+  web --> metrics
+```
+
+Station names and LED indexes have to stay in agreement. `tests/test_station_maps.py` checks that every selectable route has both maps, that LED-map names exist in the stop-id map, and that the two directions together fill the strip.
+
+## Security notes
+
+The web UI has no login and listens on `0.0.0.0:8000`. Use it on a trusted home network. `.env` holds the MBTA API key, so keep that file private.
+
+## Development
+
+On a laptop:
+
+```bash
+pip install -e ".[dev]"
+python -m ruff check
+python -m ruff format --check
+python -m pytest -q
+```
+
+Tests pass a `FakePixels` strip into `LEDController`. Importing the controller does not load `board` or `neopixel`. A Raspberry Pi install uses `pip install -e ".[pi]"` instead, which is what `requirements.txt` points at.
 
 ## Hardware
 

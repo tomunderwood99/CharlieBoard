@@ -64,7 +64,7 @@ Verify:
 git --version && python3 --version
 ```
 
-Python 3.7+ is required (`timedatectl` and `systemctl` are expected on Raspberry Pi OS).
+Python 3.10+ is required (`timedatectl` and `systemctl` are expected on Raspberry Pi OS).
 
 ## Step 3: Clone the Repository
 

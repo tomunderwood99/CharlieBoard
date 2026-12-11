@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""System health and maintenance service for MBTA LED Controller."""
+"""System health and maintenance service for CharlieBoard."""
 
 import json
 import logging

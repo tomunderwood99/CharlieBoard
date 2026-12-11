@@ -139,7 +139,7 @@ Create a cable with:
 ## Testing
 
 ```bash
-cd ~/mbta_led_controller
+cd ~/CharlieBoard
 source venv/bin/activate
 sudo -E venv/bin/python scripts/red_test.py
 ```

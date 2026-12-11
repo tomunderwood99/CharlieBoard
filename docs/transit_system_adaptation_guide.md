@@ -89,7 +89,7 @@ for sid in sorted(station_ids):
 
 ## Step 3: Create Station LED Maps
 
-Maps station names to physical LED positions.
+Maps station names to physical LED positions. Each LED-map name has to exist in that line's stop-id map. Indexes are unique within a direction, and the two directions together fill every index from 0 through the last LED. `tests/test_station_maps.py` enforces this for the MBTA routes. A hole that one direction skips has to be used by the other direction, the way Red's Braintree branch is.
 
 ```python
 # config/station_led_maps.py

@@ -19,7 +19,7 @@ Get your MBTA LED display running in under 10 minutes with the automated setup s
 sudo apt update && sudo apt install -y git python3-pip
 cd ~
 git clone https://github.com/tomunderwood99/CharlieBoard.git
-cd mbta_led_controller
+cd CharlieBoard
 
 # Optional: Remove hardware folder to save space
 rm -rf hardware/
@@ -145,7 +145,7 @@ See the helper's [README](https://github.com/tomunderwood99/headless_wifi_helper
 ### Quick Commands
 
 ```bash
-charlieboard show       # On PATH after login (setup adds /etc/profile.d/mbta_led_controller.sh)
+charlieboard show       # On PATH after login (setup adds /etc/profile.d/charlieboard.sh)
 charlieboard status     # System health and metrics
 sudo charlieboard reboot  # Restart services
 ```
@@ -178,7 +178,7 @@ sudo journalctl -u mbta_display -f    # Live logs
 Use the web interface (easiest), `charlieboard set ...`, or edit directly:
 ```bash
 charlieboard show
-nano ~/mbta_led_controller/.env
+nano ~/CharlieBoard/.env
 sudo systemctl restart mbta_display.service
 ```
 
@@ -213,7 +213,7 @@ sudo ./deployment/quick_start/uninstall_mbta_controller.sh [flags]
 
 | Flag | Effect |
 |------|--------|
-| *(none)* | Removes the systemd units, `/etc/profile.d/mbta_led_controller.sh`, `/etc/sudoers.d/charlieboard`, legacy `.bashrc` aliases, `venv/` and `*.egg-info`. |
+| *(none)* | Removes the systemd units, `/etc/profile.d/charlieboard.sh` (and a legacy `mbta_led_controller.sh` if present), `/etc/sudoers.d/charlieboard`, legacy `.bashrc` aliases, `venv/` and `*.egg-info`. |
 | `--remove-config` | Also deletes your configuration (settings, `.env`). |
 | `--remove-logs` | Also deletes the logs. |
 | `--remove-wifi-helper` | Also removes the headless WiFi helper and its service. |
@@ -246,9 +246,9 @@ sudo ./deployment/quick_start/uninstall_mbta_controller.sh --remove-config --rem
 - `wifi_configurator.service` *(optional, only with `--with-wifi-helper`)* - Captive-portal WiFi setup at boot
 
 ### Files Created
-- `~/mbta_led_controller/.env` - Configuration
-- `~/mbta_led_controller/venv/` - Python environment
-- `~/mbta_led_controller/logs/` - Application logs
+- `~/CharlieBoard/.env` - Configuration
+- `~/CharlieBoard/venv/` - Python environment
+- `~/CharlieBoard/logs/` - Application logs
 - `~/headless_wifi_helper/` *(optional)* - Cloned helper repo, used by `wifi_configurator.service`
 
 ---

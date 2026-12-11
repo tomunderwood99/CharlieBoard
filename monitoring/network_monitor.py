@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Network Monitor Classes for MBTA LED Controller
+Network Monitor Classes for CharlieBoard
 
 This module provides proactive network monitoring functionality that runs
 independently of the main SSE stream. While the SSE stream handles its own

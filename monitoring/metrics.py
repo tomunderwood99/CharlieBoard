@@ -128,9 +128,7 @@ class SystemMetrics:
                     json.dump(
                         {
                             "first_start_time": first_start.isoformat(),
-                            "note": (
-                                "This file tracks when the MBTA LED Controller was first deployed"
-                            ),
+                            "note": ("This file tracks when CharlieBoard was first deployed"),
                         },
                         f,
                         indent=2,

@@ -2,7 +2,7 @@
 
 Manage display settings from SSH or Raspberry Pi Connect without using the web UI on port 8000.
 
-Install with the project (`pip install -e ".[pi]"` on a Raspberry Pi). The setup script puts `venv/bin` on your PATH in `/etc/profile.d/mbta_led_controller.sh`, so `charlieboard` works in new SSH or Pi Connect sessions. In the same terminal window where you just ran setup, use the full path once: `~/CharlieBoard/venv/bin/charlieboard show`.
+Install with the project (`pip install -e ".[pi]"` on a Raspberry Pi). The setup script puts `venv/bin` on your PATH in `/etc/profile.d/charlieboard.sh`, so `charlieboard` works in new SSH or Pi Connect sessions. In the same terminal window where you just ran setup, use the full path once: `~/CharlieBoard/venv/bin/charlieboard show`.
 
 ## Commands
 

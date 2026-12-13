@@ -3,7 +3,7 @@
 [![CI](https://github.com/tomunderwood99/CharlieBoard/actions/workflows/ci.yml/badge.svg)](https://github.com/tomunderwood99/CharlieBoard/actions/workflows/ci.yml)
 [![Software: MIT](https://img.shields.io/badge/software-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Hardware: CERN-OHL-S](https://img.shields.io/badge/hardware-CERN--OHL--S-0053A1.svg)](https://ohwr.org/project/cernohl/wikis/Documents/CERN-OHL-version-2)
-[![Python Version](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
+[![Python Version](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![Hardware: Raspberry Pi](https://img.shields.io/badge/hardware-Raspberry%20Pi%20Zero%202W-C51A4A.svg)](https://www.raspberrypi.com/products/raspberry-pi-zero-2-w/)
 [![Contributions Welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat)](https://github.com/tomunderwood99/CharlieBoard/issues)
 
@@ -14,10 +14,11 @@ An open-source LED display system for the MBTA that runs on Raspberry Pi Zero 2W
 ## Quick Start
 
 **Prerequisites:** 
-- Raspberry Pi Zero 2W with Debian Trixie 64-bit Lite
+- Raspberry Pi Zero 2W with
+  - Debian Trixie 64-bit Lite
+  - WiFi (configured during pi setup)
+  - SSH enabled (RPI Connect recommended)
 - WS2812B LED strip or custom PCB
-- WiFi (configured during pi setup)
-- SSH enabled (RPI Connect recommended)
 - [MBTA API key](https://api-v3.mbta.com/)
 
 For hardware assembly instructions, see the [Hardware Assembly Guide](docs/hardware_assembly_guide.md).
@@ -29,6 +30,10 @@ sudo apt update && sudo apt install -y git python3-pip
 
 cd ~
 git clone --filter=blob:none --sparse https://github.com/tomunderwood99/CharlieBoard.git
+
+# Sparse checkout is used to exclude the 'hardware/' directory, containing 
+# KiCAD/PCB design files from the clone. If you need the files, do a traditional
+# clone or run: 'git spares-checkout disable'
 
 cd CharlieBoard
 git sparse-checkout set --no-cone '/*' '!hardware'
@@ -43,11 +48,9 @@ chmod +x deployment/quick_start/setup_mbta_controller.sh
 sudo ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
-The setup script will prompt for your MBTA API key and various setting inputs. After completion, access the web interface at `http://your-hostname.local:8000` on your local network. Settings can be changed from the web interface or from the command line using the `charlieboard` command. See the [CLI reference](docs/cli.md) for details.
+Follow the prompts to finish setting up your data stream. Settings can be changed using the web interface, accessable at `http://your-hostname.local:8000` on your local network. A reverse proxy can be set up to access the portal at 'hostname.local' - see the [nginx reverse proxy setup guide](docs/nginx_reverse_proxy_setup.md) for details. 
 
-**Optional enhancement:** Set up a reverse proxy to access the web interface at `http://hostname.local` without the port number. See the [nginx reverse proxy setup guide](docs/nginx_reverse_proxy_setup.md).
-
-**Note:** The sparse-checkout excludes the `hardware/` directory (PCB design files) to speed up cloning. This setting persists across future `git pull` operations. If you need the hardware files, run: `git sparse-checkout disable`
+Alternatively, settings can be modified using the command line `charlieboard`. See the [CLI reference](docs/cli.md) for details.
 
 ## Features
 
@@ -57,19 +60,45 @@ The setup script will prompt for your MBTA API key and various setting inputs. A
 - **Customizable Display**: Adjustable brightness, colors, and display hours
 - **Reliable Operation**: Automatic recovery, health monitoring, and maintenance
 
-## Hardware
+## Architecture
 
-| Component | Notes |
-|-----------|-------|
-| Raspberry Pi Zero 2W | Main controller |
-| WS2812B LEDs | Custom PCB (\~\$120 for 5) or LED strips (\~\$20) |
-| 5V 4A Power Supply | Powers Pi and LEDs |
-| MicroSD Card (16GB+) | For OS and software |
-| Display Enclosure | Picture frame or custom case |
+`runtime/startup.py` starts the web app and `main/mbta_stream.py`. The stream turns each MBTA event into LED colors. The web app and `charlieboard` write `.env`. The stream only reads it.
 
-**Total Cost**: $50–180 depending on LED choice
+```mermaid
+flowchart LR
+  web[Web app] --> env[".env"]
+  cli[charlieboard] --> env
+  env --> display
 
-Complete PCB design files (Gerber + KiCad) are available in `hardware/PCB Production/`. See the [Bill of Materials](docs/bill_of_materials.md) for detailed pricing and sourcing.
+  subgraph display [mbta_stream]
+    direction TB
+    modes[ModeManager] --> leds[LEDController]
+  end
+
+  web -.->|signal| display
+  leds --> metrics["metrics.json"]
+```
+
+A save signals the stream to reload. If the signal misses, the stream reloads `.env` when the file changes. The site reads `logs/metrics.json`, which the stream writes.
+
+Station names and LED indexes have to stay in agreement. `tests/test_station_maps.py` checks that every selectable route has both maps, that LED-map names exist in the stop-id map, and that the two directions together fill the strip.
+
+## Security notes
+
+The web UI has no login and listens on `0.0.0.0:8000`. Use it on a trusted home network. `.env` holds the MBTA API key, so keep that file private.
+
+## Development
+
+On a laptop:
+
+```bash
+pip install -e ".[dev]"
+python -m ruff check
+python -m ruff format --check
+python -m pytest -q
+```
+
+Tests pass a `FakePixels` strip into `LEDController`. Importing the controller does not load `board` or `neopixel`. A Raspberry Pi install uses `pip install -e ".[pi]"` instead, which is what `requirements.txt` points at.
 
 ## Documentation
 
@@ -78,6 +107,7 @@ Complete PCB design files (Gerber + KiCad) are available in `hardware/PCB Produc
 | [Quick Start Guide](deployment/quick_start/QUICK_START_GUIDE.md) | Step-by-step setup walkthrough |
 | [Terminal CLI](docs/cli.md) | Change settings from SSH without the web UI |
 | [Complete Setup Guide](docs/complete_setup_guide.md) | Detailed manual configuration |
+| [Hardware Introduction](docs/hardware_introduction.md) | The two builds, wiring choices, and PixelBonnet |
 | [Bill of Materials](docs/bill_of_materials.md) | Hardware pricing and sourcing |
 | [Hardware Assembly](docs/hardware_assembly_guide.md) | PCB assembly instructions |
 | [Operations & Troubleshooting](docs/operations_and_troubleshooting.md) | Maintenance and problem solving |
@@ -110,7 +140,7 @@ Third-party materials bundled under `hardware/` may carry their own licenses (se
 Copyright © 2025 Thomas Underwood
 
 <details>
-<summary>Disclaimers & Attributions</summary>
+<summary>Disclaimers & Data Attributions</summary>
 
 ### AI Assistance
 This project was developed with the assistance of AI coding tools. All code has been reviewed, tested, and validated on actual hardware.

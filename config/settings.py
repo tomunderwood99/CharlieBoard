@@ -1,4 +1,4 @@
-"""Settings management for the MBTA LED Controller."""
+"""Settings management for CharlieBoard."""
 
 import json
 import logging

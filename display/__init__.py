@@ -1,5 +1,5 @@
 """
-MBTA LED Controller - Display Module
+CharlieBoard - Display Module
 
 This module contains all display-related functionality including LED control,
 display modes, and mode management.

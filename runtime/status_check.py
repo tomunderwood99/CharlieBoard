@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-MBTA LED Controller Status Checker
+CharlieBoard Status Checker
 Quick command to check system status and display information
 """
 

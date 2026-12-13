@@ -1,5 +1,5 @@
 """
-Centralized constants for the MBTA LED Controller.
+Centralized constants for CharlieBoard.
 
 This module contains all magic numbers and configuration constants used throughout
 the application. Grouping them here makes the codebase easier to maintain and tune.

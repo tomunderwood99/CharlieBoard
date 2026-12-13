@@ -9,14 +9,7 @@ An open-source LED display system showing real-time MBTA train locations on a ge
 No. The automated setup script handles everything. If you can SSH into a Raspberry Pi, you can build this.
 
 ### How much does it cost?
-**$50–200 USD** depending on components:
-- Raspberry Pi Zero 2W: ~$15
-- MicroSD Card (16GB): ~$8
-- WS2812B LED Strip (~$15) or Custom PCB ($25–120)
-- Power Supply (5V 4A): ~$10
-- Frame & mounting: ~$10–20
-
-See [Bill of Materials](bill_of_materials.md) for detailed pricing.
+The [Bill of Materials](bill_of_materials.md) lists both the custom-PCB build and the cheaper LED-strip build.
 
 ### How long does it take to build?
 - **Hardware assembly**: 1–3 hours
@@ -42,7 +35,7 @@ No. You can use a standard WS2812B LED strip (cheaper, good for prototyping) or 
 See [Operations & Troubleshooting](operations_and_troubleshooting.md#leds-dont-light-up) for a complete checklist.
 
 ### Can I power Pi and LEDs from the same supply?
-Yes. A 5V 4A USB-C supply can power both. Must share common ground.
+Yes. A 5V 4A USB-C supply can power both. The Pi, the LEDs, and the supply must share a ground. The hand-wired harness and [PixelBonnet](https://github.com/tomunderwood99/PixelBonnet) both do this. See the [Hardware Introduction](hardware_introduction.md).
 
 ## Software
 
@@ -63,7 +56,7 @@ Not by default. Options:
 
 ### How do I update the software?
 ```bash
-cd ~/mbta_led_controller
+cd ~/CharlieBoard
 git pull
 sudo systemctl restart mbta_display.service
 ```

@@ -1,4 +1,4 @@
-"""Lightweight validation utilities for the MBTA LED Controller."""
+"""Lightweight validation utilities for CharlieBoard."""
 
 import logging
 import math

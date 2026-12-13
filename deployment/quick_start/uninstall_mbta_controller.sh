@@ -1,11 +1,12 @@
 #!/bin/bash
 
 ###############################################################################
-# MBTA LED Controller - Uninstall Script
+# CharlieBoard - Uninstall Script
 #
 # Reverses what setup_mbta_controller.sh installed:
 #   - systemd services/timer (mbta_display, mbta_monitor, daily_reboot)
-#   - /etc/profile.d/mbta_led_controller.sh (charlieboard on PATH)
+#   - /etc/profile.d/charlieboard.sh (charlieboard on PATH)
+#   - a legacy /etc/profile.d/mbta_led_controller.sh, if an older install left one
 #   - legacy aliases in ~/.bashrc
 #   - the Python virtual environment
 #   - (optional) .env configuration file and logs/ directory
@@ -112,7 +113,7 @@ ask() {
 
 echo ""
 echo -e "${BLUE}═══════════════════════════════════════════════════════${NC}"
-echo -e "${BLUE}  MBTA LED Controller - Uninstall${NC}"
+echo -e "${BLUE}  CharlieBoard - Uninstall${NC}"
 echo -e "${BLUE}═══════════════════════════════════════════════════════${NC}"
 echo ""
 echo "Project directory: $PROJECT_DIR"
@@ -155,10 +156,12 @@ systemctl reset-failed 2>/dev/null || true
 log_success "Systemd units removed"
 
 # --- PATH / shell config ----------------------------------------------------
-if [ -f /etc/profile.d/mbta_led_controller.sh ]; then
-    rm -f /etc/profile.d/mbta_led_controller.sh
-    log_success "Removed /etc/profile.d/mbta_led_controller.sh"
-fi
+for profile_d in /etc/profile.d/charlieboard.sh /etc/profile.d/mbta_led_controller.sh; do
+    if [ -f "$profile_d" ]; then
+        rm -f "$profile_d"
+        log_success "Removed $profile_d"
+    fi
+done
 
 if [ -f "$BASHRC_FILE" ]; then
     sed -i '/# MBTA LED Controller quick status command/d' "$BASHRC_FILE"

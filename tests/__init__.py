@@ -1,5 +1,5 @@
 """
-MBTA LED Controller - Tests Module
+CharlieBoard - Tests Module
 
 Unit tests and integration tests for the application.
 """

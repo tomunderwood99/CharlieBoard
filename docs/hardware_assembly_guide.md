@@ -47,6 +47,8 @@ See [Bill of Materials](bill_of_materials.md) for complete list.
 
 ## Assembly Options
 
+The steps below build a hand-wired harness: GPIO 18 for data, a shared ground, and 5 V into the Pi through a 1N5819. [PixelBonnet](https://github.com/tomunderwood99/PixelBonnet) is a Pi Zero bonnet that makes those same connections, buffers the data line to 5 V, and adds a USB serial console. The [Hardware Introduction](hardware_introduction.md) describes both.
+
 ### Option 1: LED Strip (Cheapest)
 - **Pros:** Quick, cheap, beginner-friendly
 - **Cons:** Less professional appearance
@@ -139,7 +141,7 @@ Create a cable with:
 ## Testing
 
 ```bash
-cd ~/mbta_led_controller
+cd ~/CharlieBoard
 source venv/bin/activate
 sudo -E venv/bin/python scripts/red_test.py
 ```

@@ -1,5 +1,5 @@
 """
-MBTA LED Controller - Configuration Module
+CharlieBoard - Configuration Module
 
 This module contains all configuration, settings, and data mapping functionality.
 """

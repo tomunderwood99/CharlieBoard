@@ -1,6 +1,6 @@
 # Operations and Troubleshooting Guide
 
-Day-to-day operations and troubleshooting for the MBTA LED Controller.
+Day-to-day operations and troubleshooting for CharlieBoard.
 
 ## Service Management
 
@@ -36,13 +36,13 @@ sudo journalctl -u mbta_display --since today
 sudo journalctl -u mbta_display -p err
 
 # Application logs
-tail -f ~/mbta_led_controller/logs/mbta_display.log
+tail -f ~/CharlieBoard/logs/mbta_display.log
 ```
 
 ### Configuration Changes
 
 ```bash
-nano ~/mbta_led_controller/.env
+nano ~/CharlieBoard/.env
 sudo systemctl restart mbta_display.service
 ```
 
@@ -54,7 +54,7 @@ Most settings can also be changed via the web interface without restart.
 
 **1. Test with red_test.py:**
 ```bash
-cd ~/mbta_led_controller
+cd ~/CharlieBoard
 source venv/bin/activate
 sudo -E venv/bin/python scripts/red_test.py
 ```
@@ -118,10 +118,10 @@ curl http://localhost:8000
 
 ```bash
 # Check .env file location and permissions
-ls -la ~/mbta_led_controller/.env
+ls -la ~/CharlieBoard/.env
 
 # View application logs for errors
-tail -f ~/mbta_led_controller/logs/*.log
+tail -f ~/CharlieBoard/logs/*.log
 ```
 
 ## Quick Reference
@@ -131,7 +131,7 @@ tail -f ~/mbta_led_controller/logs/*.log
 | Check status | `charlieboard status` or `sudo systemctl status mbta_display` |
 | Restart display | `sudo systemctl restart mbta_display.service` |
 | View live logs | `sudo journalctl -u mbta_display -f` |
-| Edit config | `nano ~/mbta_led_controller/.env` |
+| Edit config | `nano ~/CharlieBoard/.env` |
 | Test LEDs | `sudo -E venv/bin/python scripts/red_test.py` |
 | Find Pi's IP | `hostname -I` |
 

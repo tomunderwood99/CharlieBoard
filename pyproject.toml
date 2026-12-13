@@ -10,28 +10,27 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = [
-    "Flask>=2.0.0",
-    "requests>=2.25.0",
-    "sseclient>=0.0.27",
-    "python-dotenv>=0.19.0",
+    "Flask>=2.0.0,<4",
+    "requests>=2.25.0,<3",
+    "sseclient>=0.0.27,<1",
+    "python-dotenv>=0.19.0,<2",
 ]
 
 [project.optional-dependencies]
 # GPIO and the LED driver. Laptops and CI install the base package plus the dev extra.
-# `board` is the PyPI package of that name. Blinka also provides a board module;
-# Phase 5 checks on a Pi whether this pin shadows Adafruit's board.
+# Blinka provides the `board` module (board.D18). The PyPI package named `board`
+# is an unrelated Dojo helper and is not a dependency.
 pi = [
-    "rpi-ws281x>=4.3.0",
-    "adafruit-blinka>=6.0.0",
-    "adafruit-circuitpython-neopixel>=6.0.0",
-    "board>=1.0",
-    "RPi.GPIO",
-    "gpiod",
+    "rpi-ws281x>=4.3.0,<6",
+    "adafruit-blinka>=6.0.0,<11",
+    "adafruit-circuitpython-neopixel>=6.0.0,<7",
+    "RPi.GPIO>=0.7.0,<1",
+    "gpiod>=1.0,<3",
 ]
 dev = [
-    "pytest",
-    "pytest-cov",
-    "ruff",
+    "pytest>=7,<10",
+    "pytest-cov>=4,<8",
+    "ruff>=0.6,<1",
 ]
 
 [project.scripts]
@@ -42,12 +41,17 @@ include = [
     "config*",
     "display*",
     "cli*",
-    "main*",
+    "stream*",
     "runtime*",
     "web_interface*",
     "monitoring*",
 ]
 exclude = ["tests*", "scripts*", "docs*", "deployment*", "hardware*"]
+
+# Flask loads web_interface/templates/index.html. An editable install finds it
+# on disk; a normal install needs the file packaged with the module.
+[tool.setuptools.package-data]
+web_interface = ["templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -59,7 +63,7 @@ src = [
     "config",
     "display",
     "cli",
-    "main",
+    "stream",
     "runtime",
     "web_interface",
     "monitoring",
@@ -74,7 +78,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 # These modules insert the repo root on sys.path before importing the project,
 # so the imports cannot sit at the top of the file.
 [tool.ruff.lint.per-file-ignores]
-"main/mbta_stream.py" = ["E402"]
+"stream/mbta_stream.py" = ["E402"]
 "monitoring/health_monitor.py" = ["E402"]
 "runtime/startup.py" = ["E402"]
 "runtime/status_check.py" = ["E402"]

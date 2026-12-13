@@ -1,0 +1,21 @@
+[Unit]
+Description=CharlieBoard LED display
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Run as root for GPIO access
+User=root
+Group=root
+# Paths are filled in at install time. The placeholders stay in git.
+WorkingDirectory=@PROJECT_DIR@
+Environment=PYTHONUNBUFFERED=1
+Environment=PROJECT_ROOT=@PROJECT_DIR@
+Environment=VENV_PATH=@VENV_PATH@
+ExecStart=@VENV_PATH@/bin/python @PROJECT_DIR@/runtime/startup.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -587,9 +587,11 @@ NULL_OCCUPANCY_COLOR=[0, 0, 255]
 # Debug Settings
 SHOW_DEBUGGER_OPTIONS=false
 DEBUGGER=[]
+SAVE_ERROR_DATA=false
 EOF
 
 chown "$ACTUAL_USER:$ACTUAL_USER" "$ENV_FILE"
+chmod 600 "$ENV_FILE"
 CREATED_ENV_FILE=true
 log_success "Configuration file created"
 
@@ -599,25 +601,24 @@ log_success "Configuration file created"
 
 print_header "Systemd Service Configuration"
 
-log_info "Updating service files with correct paths..."
+log_info "Writing service files with this install's paths..."
 
-# Update mbta_display.service
-sed -i "s|WorkingDirectory=.*|WorkingDirectory=$PROJECT_DIR|g" deployment/systemd/mbta_display.service
-sed -i "s|Environment=PROJECT_ROOT=.*|Environment=PROJECT_ROOT=$PROJECT_DIR|g" deployment/systemd/mbta_display.service
-sed -i "s|Environment=VENV_PATH=.*|Environment=VENV_PATH=$VENV_PATH|g" deployment/systemd/mbta_display.service
-sed -i "s|ExecStart=.*|ExecStart=$VENV_PATH/bin/python $PROJECT_DIR/runtime/startup.py|g" deployment/systemd/mbta_display.service
+# Render templates into /etc. The tracked .in files stay unchanged.
+render_unit() {
+    python3 -c '
+import pathlib, sys
+src, dest, project, venv = sys.argv[1:]
+text = pathlib.Path(src).read_text()
+text = text.replace("@PROJECT_DIR@", project).replace("@VENV_PATH@", venv)
+pathlib.Path(dest).write_text(text)
+' "$1" "$2" "$PROJECT_DIR" "$VENV_PATH"
+}
 
-# Update mbta_monitor.service
-sed -i "s|WorkingDirectory=.*|WorkingDirectory=$PROJECT_DIR|g" deployment/systemd/mbta_monitor.service
-sed -i "s|Environment=PROJECT_ROOT=.*|Environment=PROJECT_ROOT=$PROJECT_DIR|g" deployment/systemd/mbta_monitor.service
-sed -i "s|Environment=VENV_PATH=.*|Environment=VENV_PATH=$VENV_PATH|g" deployment/systemd/mbta_monitor.service
-sed -i "s|ExecStart=.*|ExecStart=$VENV_PATH/bin/python -u $PROJECT_DIR/monitoring/health_monitor.py|g" deployment/systemd/mbta_monitor.service
+render_unit deployment/systemd/mbta_display.service.in /etc/systemd/system/mbta_display.service
+render_unit deployment/systemd/mbta_monitor.service.in /etc/systemd/system/mbta_monitor.service
+render_unit deployment/systemd/daily_reboot.service.in /etc/systemd/system/daily_reboot.service
 
-# Update daily_reboot.service (timer-triggered)
-sed -i "s|WorkingDirectory=.*|WorkingDirectory=$PROJECT_DIR|g" deployment/systemd/daily_reboot.service
-sed -i "s|ExecStartPre=.*|ExecStartPre=/bin/sh -c 'echo \"\$(date): Initiating scheduled daily reboot\" >> $PROJECT_DIR/logs/daily_reboot.log'|g" deployment/systemd/daily_reboot.service
-
-log_success "Service files updated"
+log_success "Service files written"
 
 ###############################################################################
 # Create Log Directory
@@ -634,12 +635,9 @@ log_success "Log directories created"
 
 print_header "Installing Systemd Services"
 
-log_info "Copying service and timer files to /etc/systemd/system/..."
-cp deployment/systemd/mbta_display.service /etc/systemd/system/
-cp deployment/systemd/mbta_monitor.service /etc/systemd/system/
-cp deployment/systemd/daily_reboot.service /etc/systemd/system/
+log_info "Copying the reboot timer to /etc/systemd/system/..."
 cp deployment/systemd/daily_reboot.timer /etc/systemd/system/
-log_success "Service files copied"
+log_success "Service files installed"
 
 log_info "Reloading systemd daemon..."
 systemctl daemon-reload
@@ -843,7 +841,7 @@ echo -e "     ${YELLOW}charlieboard show${NC}  ${BLUE}# on PATH after login; or 
 echo -e "     ${YELLOW}charlieboard set power on${NC}"
 echo ""
 echo "  7. Restart display services (if needed):"
-echo -e "     ${YELLOW}sudo charlieboard reboot${NC}"
+echo -e "     ${YELLOW}charlieboard reboot${NC}  ${BLUE}# asks for the sudo password${NC}"
 echo ""
 echo -e "     ${BLUE}Tip:${NC} charlieboard is on PATH automatically in new login sessions"
 echo ""

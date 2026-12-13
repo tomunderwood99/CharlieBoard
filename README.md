@@ -62,7 +62,7 @@ Alternatively, settings can be modified using the command line `charlieboard`. S
 
 ## Architecture
 
-`runtime/startup.py` starts the web app and `main/mbta_stream.py`. The stream turns each MBTA event into LED colors. The web app and `charlieboard` write `.env`. The stream only reads it.
+`runtime/startup.py` starts the web app and `stream/mbta_stream.py`. The stream turns each MBTA event into LED colors. The web app and `charlieboard` write `.env`. The stream only reads it.
 
 ```mermaid
 flowchart LR
@@ -86,6 +86,8 @@ Station names and LED indexes have to stay in agreement. `tests/test_station_map
 ## Security notes
 
 The web UI has no login and listens on `0.0.0.0:8000`. Use it on a trusted home network. `.env` holds the MBTA API key, so keep that file private.
+
+The site uses Flask's built-in server with the reloader off. The health check and a browser on the local network are the only callers, and each can wait until the other finishes, so one request at a time is enough. 
 
 ## Development
 

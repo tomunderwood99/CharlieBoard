@@ -1,5 +1,6 @@
 """Systemd service control for CharlieBoard."""
 
+import os
 import subprocess
 import sys
 
@@ -17,19 +18,25 @@ def restart_display_services() -> bool:
         ["systemctl", "restart", _DISPLAY_SERVICE],
         ["systemctl", "restart", _MONITOR_SERVICE],
     ]
+    # A normal user cannot restart system services. sudo asks for the password
+    # on the terminal. Already running as root, including under sudo, skips that.
+    as_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    if not as_root:
+        commands = [["sudo", *cmd] for cmd in commands]
 
     for cmd in commands:
         try:
             result = subprocess.run(
                 cmd,
                 check=False,
-                capture_output=True,
+                capture_output=as_root,
                 text=True,
             )
             if result.returncode != 0:
-                stderr = result.stderr.strip() or result.stdout.strip()
+                stderr = (result.stderr or "").strip() or (result.stdout or "").strip()
+                detail = f": {stderr}" if stderr else ""
                 print(
-                    f"Failed to run {' '.join(cmd)}: {stderr}",
+                    f"Failed to run {' '.join(cmd)}{detail}",
                     file=sys.stderr,
                 )
                 print(

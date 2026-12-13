@@ -9,10 +9,10 @@ Conflicts=shutdown.target
 Type=oneshot
 User=root
 Group=root
-WorkingDirectory=/home/pi/CharlieBoard
+WorkingDirectory=@PROJECT_DIR@
 Environment=PYTHONUNBUFFERED=1
 # Log the reboot action
-ExecStartPre=/bin/sh -c 'echo "$(date): Initiating scheduled daily reboot" >> /home/pi/CharlieBoard/logs/daily_reboot.log'
+ExecStartPre=/bin/sh -c 'echo "$(date): Initiating scheduled daily reboot" >> @PROJECT_DIR@/logs/daily_reboot.log'
 # Perform clean system reboot
 ExecStart=/bin/systemctl reboot
 

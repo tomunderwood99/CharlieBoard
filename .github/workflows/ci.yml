@@ -30,7 +30,7 @@ jobs:
           --cov=config
           --cov=display
           --cov=cli
-          --cov=main
+          --cov=stream
           --cov=monitoring
           --cov=runtime
           --cov=web_interface

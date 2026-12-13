@@ -1,4 +1,4 @@
-"""Tell the display process (main/mbta_stream.py) that settings were saved.
+"""Tell the display process (stream/mbta_stream.py) that settings were saved.
 
 The web interface and the display run as two separate processes (see
 runtime/startup.py), so the web app cannot call into the display directly.

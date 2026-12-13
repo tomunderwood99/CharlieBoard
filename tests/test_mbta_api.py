@@ -4,11 +4,11 @@ import unittest
 from unittest.mock import Mock, patch
 
 from config.constants import API_REQUEST_TIMEOUT_SECONDS
-from main.mbta_api import fetch_route_vehicles
+from stream.mbta_api import fetch_route_vehicles
 
 
 class TestFetchRouteVehicles(unittest.TestCase):
-    @patch("main.mbta_api.requests.get")
+    @patch("stream.mbta_api.requests.get")
     def test_passes_the_connect_and_read_timeout(self, get):
         response = Mock()
         response.json.return_value = {"data": []}

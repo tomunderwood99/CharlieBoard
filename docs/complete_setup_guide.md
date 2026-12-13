@@ -10,7 +10,7 @@ chmod +x deployment/quick_start/setup_mbta_controller.sh
 sudo ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
-That script performs the same stages as this document: system packages, timezone, virtualenv, `pip install -e ".[pi]"`, `.env` creation, systemd unit path patching, log directory, service install, optional LED test, and the `charlieboard` command on PATH. Use this guide if you need to install or debug step by step.
+That script performs the same stages as this document: system packages, timezone, virtualenv, `pip install -e ".[pi]"`, `.env` creation, systemd units rendered from templates, log directory, service install, optional LED test, and the `charlieboard` command on PATH. Use this guide if you need to install or debug step by step.
 
 **Note:** This covers software setup only. For hardware assembly, see the [Hardware Assembly Guide](hardware_assembly_guide.md) first.
 
@@ -27,7 +27,7 @@ That script performs the same stages as this document: system packages, timezone
 9. [Configure LED Mappings (Optional)](#step-9-configure-led-mappings-optional)
 10. [Test LED Hardware](#step-10-test-led-hardware)
 11. [Test Full Application](#step-11-test-full-application)
-12. [Patch Paths in Systemd Unit Files](#step-12-patch-paths-in-systemd-unit-files)
+12. [Render Systemd Unit Files](#step-12-render-systemd-unit-files)
 13. [Install and Enable Services](#step-13-install-and-enable-services)
 14. [Verify Services](#step-14-verify-services)
 15. [Set Up Convenience Aliases (Optional)](#step-15-set-up-convenience-aliases-optional)
@@ -139,7 +139,7 @@ Visit the displayed URL to complete sign-in with your [Raspberry Pi ID](https://
 
 ## Step 8: Create Configuration File
 
-Create `.env` in the project root (`~/CharlieBoard/.env`). The installer writes this template (adjust values as needed):
+Create `.env` in the project root (`~/CharlieBoard/.env`). `.env.example` lists every key the display reads. The installer writes this template (adjust values as needed):
 
 ```bash
 nano .env
@@ -174,6 +174,13 @@ NULL_OCCUPANCY_COLOR=[0, 0, 255]
 # Debug settings
 SHOW_DEBUGGER_OPTIONS=false
 DEBUGGER=[]
+SAVE_ERROR_DATA=false
+```
+
+Then restrict the file, which holds the API key:
+
+```bash
+chmod 600 .env
 ```
 
 Get a free API key at [api-v3.mbta.com](https://api-v3.mbta.com/). For `ROUTE`, the installer offers Red, Blue, Orange, Green-B, Green-C, Green-D, and Green-E. Green-All (one board for every Green branch) is planned and not selectable until both station maps exist.
@@ -220,30 +227,31 @@ This starts the web interface (port 8000) and LED controller. Verify at `http://
 
 Press Ctrl+C to stop.
 
-## Step 12: Patch Paths in Systemd Unit Files
+## Step 12: Render Systemd Unit Files
 
-Checked-in unit files under `deployment/systemd/` use placeholder paths. The installer **`sed`-replaces** them so `WorkingDirectory`, `Environment=PROJECT_ROOT`, `Environment=VENV_PATH`, `ExecStart` (and the `daily_reboot` log line) point at your clone. From the repository root, run the same substitutions (adjust directory if your clone is not `~/CharlieBoard`):
+Templates under `deployment/systemd/` use `@PROJECT_DIR@` and `@VENV_PATH@`. Render them into `/etc/systemd/system/` so `WorkingDirectory`, `Environment=PROJECT_ROOT`, `Environment=VENV_PATH`, `ExecStart`, and the `daily_reboot` log line point at your clone. The tracked templates stay unchanged. Adjust the directory if your clone is not `~/CharlieBoard`:
 
 ```bash
 cd ~/CharlieBoard
 PROJECT_DIR="$(pwd)"
 VENV_PATH="$PROJECT_DIR/venv"
 
-sed -i "s|WorkingDirectory=.*|WorkingDirectory=$PROJECT_DIR|g" deployment/systemd/mbta_display.service
-sed -i "s|Environment=PROJECT_ROOT=.*|Environment=PROJECT_ROOT=$PROJECT_DIR|g" deployment/systemd/mbta_display.service
-sed -i "s|Environment=VENV_PATH=.*|Environment=VENV_PATH=$VENV_PATH|g" deployment/systemd/mbta_display.service
-sed -i "s|ExecStart=.*|ExecStart=$VENV_PATH/bin/python $PROJECT_DIR/runtime/startup.py|g" deployment/systemd/mbta_display.service
+render_unit() {
+  sudo python3 -c '
+import pathlib, sys
+src, dest, project, venv = sys.argv[1:]
+text = pathlib.Path(src).read_text()
+text = text.replace("@PROJECT_DIR@", project).replace("@VENV_PATH@", venv)
+pathlib.Path(dest).write_text(text)
+' "$1" "$2" "$PROJECT_DIR" "$VENV_PATH"
+}
 
-sed -i "s|WorkingDirectory=.*|WorkingDirectory=$PROJECT_DIR|g" deployment/systemd/mbta_monitor.service
-sed -i "s|Environment=PROJECT_ROOT=.*|Environment=PROJECT_ROOT=$PROJECT_DIR|g" deployment/systemd/mbta_monitor.service
-sed -i "s|Environment=VENV_PATH=.*|Environment=VENV_PATH=$VENV_PATH|g" deployment/systemd/mbta_monitor.service
-sed -i "s|ExecStart=.*|ExecStart=$VENV_PATH/bin/python -u $PROJECT_DIR/monitoring/health_monitor.py|g" deployment/systemd/mbta_monitor.service
-
-sed -i "s|WorkingDirectory=.*|WorkingDirectory=$PROJECT_DIR|g" deployment/systemd/daily_reboot.service
-sed -i "s|ExecStartPre=.*|ExecStartPre=/bin/sh -c 'echo \"\$(date): Initiating scheduled daily reboot\" >> $PROJECT_DIR/logs/daily_reboot.log'|g" deployment/systemd/daily_reboot.service
+render_unit deployment/systemd/mbta_display.service.in /etc/systemd/system/mbta_display.service
+render_unit deployment/systemd/mbta_monitor.service.in /etc/systemd/system/mbta_monitor.service
+render_unit deployment/systemd/daily_reboot.service.in /etc/systemd/system/daily_reboot.service
 ```
 
-If you prefer editing by hand, ensure those fields match your `PROJECT_DIR` and `VENV_PATH`. The monitor unit keeps `ExecStartPre=/bin/sleep 15` as in the template.
+The monitor unit keeps `ExecStartPre=/bin/sleep 15` as in the template.
 
 ## Step 13: Install and Enable Services
 
@@ -251,9 +259,6 @@ If you prefer editing by hand, ensure those fields match your `PROJECT_DIR` and 
 cd ~/CharlieBoard
 mkdir -p logs
 
-sudo cp deployment/systemd/mbta_display.service /etc/systemd/system/
-sudo cp deployment/systemd/mbta_monitor.service /etc/systemd/system/
-sudo cp deployment/systemd/daily_reboot.service /etc/systemd/system/
 sudo cp deployment/systemd/daily_reboot.timer /etc/systemd/system/
 
 sudo systemctl daemon-reload
@@ -290,7 +295,7 @@ The installer puts `charlieboard` on PATH. Use:
 
 ```bash
 charlieboard status        # System health and metrics
-sudo charlieboard reboot   # Restart display + monitor services
+charlieboard reboot   # Restart display + monitor services; asks for the sudo password
 ```
 
 ## Step 16: Access Web Interface

@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from config.constants import MAX_CONSECUTIVE_ERRORS
 from display.controller.led_controller import create_pixels
-from main.mbta_stream import MBTAStream
+from stream.mbta_stream import MBTAStream
 
 from tests.fakes import FakePixels
 
@@ -42,7 +42,7 @@ class TestHandleEvent(unittest.TestCase):
             )
         self.patches = [
             patch("monitoring.metrics.threading.Thread.start", lambda self: None),
-            patch("main.mbta_stream.NetworkMonitor"),
+            patch("stream.mbta_stream.NetworkMonitor"),
             patch(
                 "display.controller.led_controller.create_pixels",
                 side_effect=lambda count, brightness: FakePixels(count),
@@ -92,7 +92,7 @@ class TestHandleEvent(unittest.TestCase):
         self.assertEqual(self.stream.mode_manager.known_vehicles, {})
 
     def test_invalid_reset_json_uses_the_rest_fallback(self):
-        with patch("main.mbta_stream.fetch_route_vehicles", return_value={"data": []}) as fetch:
+        with patch("stream.mbta_stream.fetch_route_vehicles", return_value={"data": []}) as fetch:
             self.stream.handle_event(event("reset", "{"))
         fetch.assert_called_once()
 

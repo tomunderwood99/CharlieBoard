@@ -243,5 +243,7 @@ def get_settings():
 
 
 if __name__ == "__main__":
-    # Reduce Flask output noise
+    # Flask's built-in server is enough here: the reloader stays off, and the
+    # only callers are the health poll and a browser on the local network.
+    # Each can wait until the other finishes, so one request at a time is enough.
     app.run(host="0.0.0.0", port=WEB_SERVER_PORT, debug=False, use_reloader=False)

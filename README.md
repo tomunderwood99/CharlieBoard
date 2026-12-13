@@ -78,7 +78,7 @@ flowchart LR
   leds --> metrics["metrics.json"]
 ```
 
-The stream reloads `.env` when the file changes, usually within a second of a save. The site reads `logs/metrics.json`, which the stream writes. The display runs as root so it can drive the LEDs. The web app and health monitor run as the `charlieboard` user.
+The stream reloads `.env` as soon as the file is written. The site reads `logs/metrics.json`, which the stream writes. The display runs as root so it can drive the LEDs. The web app and health monitor run as the `charlieboard` user.
 
 Station names and LED indexes have to stay in agreement. `tests/test_station_maps.py` checks that every selectable route has both maps, that LED-map names exist in the stop-id map, and that the two directions together fill the strip.
 

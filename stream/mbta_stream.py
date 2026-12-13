@@ -54,6 +54,7 @@ from display.modes.vehicle_mode import VehicleMode
 from monitoring.metrics import SystemMetrics
 from monitoring.network_monitor import NetworkMonitor
 from runtime.sd_notify import watchdog
+from runtime.settings_watch import watch_settings_file
 from runtime.startup import reset_reboot_count
 
 from stream.mbta_api import fetch_route_vehicles
@@ -651,26 +652,36 @@ class MBTAStream:
         except OSError:
             return None
 
+    def _request_settings_reload(self) -> None:
+        """Apply a save now, including while the stream read is blocked.
+
+        The web app cannot signal this process after the privilege split.
+        The stream can signal itself, which uses the same interrupt path
+        the website used when it was allowed to send SIGUSR1.
+        """
+        self._reload_pending = True
+        if RELOAD_SIGNAL is not None:
+            try:
+                os.kill(os.getpid(), RELOAD_SIGNAL)
+                return
+            except OSError:
+                logger.debug("Could not interrupt the stream for a settings save")
+        session = self._session
+        if session is not None:
+            try:
+                session.close()
+            except Exception:
+                logger.debug("Could not close the stream session after a settings save")
+
     def _watch_settings_file(self) -> None:
-        """Notice a settings save within about a second.
+        """Notice a settings save as soon as the file is written.
 
         The web app runs unprivileged and cannot signal this root process.
-        A modification-time change sets the reload flag and closes the open
-        session so the blocked stream read ends and the save is applied.
+        A change to `.env` asks this process to apply the save immediately.
         """
-        while True:
-            time.sleep(1)
-            current = self._current_settings_mtime()
-            if current is None or current == self._settings_mtime:
-                continue
-            self._settings_mtime = current
-            self._reload_pending = True
-            session = self._session
-            if session is not None:
-                try:
-                    session.close()
-                except Exception:
-                    logger.debug("Could not close the stream session after a settings save")
+        for _change in watch_settings_file(self.settings_manager.env_file):
+            self._settings_mtime = self._current_settings_mtime()
+            self._request_settings_reload()
 
     def _watchdog_loop(self) -> None:
         """Pet the systemd watchdog, and clear the reboot count after a stable run."""

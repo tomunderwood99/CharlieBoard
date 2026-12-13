@@ -20,7 +20,7 @@ Prints route, display mode, power, bedtimes, brightness, and colors.
 charlieboard set mode vehicles    # vehicles | occupancy | speed | rainbow
 ```
 
-Picked up by the running display on the next MBTA stream event (usually within seconds).
+The running display applies the change as soon as the settings file is written.
 
 ### Set power
 
@@ -36,7 +36,7 @@ charlieboard set brightness 0.5
 charlieboard set brightness 1.0
 ```
 
-Brightness is on a 0.0–1.0 scale (same as the web UI slider). Picked up by the running display on the next stream event.
+Brightness is on a 0.0–1.0 scale (same as the web UI slider). The running display applies the change as soon as the settings file is written.
 
 ### Set bedtimes
 

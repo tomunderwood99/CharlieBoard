@@ -177,10 +177,11 @@ DEBUGGER=[]
 SAVE_ERROR_DATA=false
 ```
 
-Then restrict the file, which holds the API key:
+Then restrict the file, which holds the API key. The installer creates the `charlieboard` user and group first:
 
 ```bash
-chmod 600 .env
+sudo chown charlieboard:charlieboard .env
+chmod 660 .env
 ```
 
 Get a free API key at [api-v3.mbta.com](https://api-v3.mbta.com/). For `ROUTE`, the installer offers Red, Blue, Orange, Green-B, Green-C, Green-D, and Green-E. Green-All (one board for every Green branch) is planned and not selectable until both station maps exist.
@@ -220,10 +221,17 @@ All LEDs should turn red. Press Ctrl+C to exit.
 ```bash
 cd ~/CharlieBoard
 source venv/bin/activate
-sudo venv/bin/python runtime/startup.py
+sudo venv/bin/python stream/mbta_stream.py
 ```
 
-This starts the web interface (port 8000) and LED controller. Verify at `http://mbta-display.local:8000` (or `/$(hostname).local:8000`).
+In a second terminal, start the web interface:
+
+```bash
+cd ~/CharlieBoard
+venv/bin/python web_interface/app.py
+```
+
+This starts the LED controller and the web interface (port 8000). Verify at `http://mbta-display.local:8000` (or `/$(hostname).local:8000`).
 
 Press Ctrl+C to stop.
 
@@ -247,7 +255,9 @@ pathlib.Path(dest).write_text(text)
 }
 
 render_unit deployment/systemd/mbta_display.service.in /etc/systemd/system/mbta_display.service
+render_unit deployment/systemd/mbta_web.service.in /etc/systemd/system/mbta_web.service
 render_unit deployment/systemd/mbta_monitor.service.in /etc/systemd/system/mbta_monitor.service
+render_unit deployment/systemd/mbta_reboot_guard.service.in /etc/systemd/system/mbta_reboot_guard.service
 render_unit deployment/systemd/daily_reboot.service.in /etc/systemd/system/daily_reboot.service
 ```
 
@@ -267,8 +277,8 @@ sudo systemctl daemon-reload
 Enable **the timer** for scheduled reboots (do not enable `daily_reboot.service` directly—it is triggered by the timer), matching the installer:
 
 ```bash
-sudo systemctl enable mbta_display.service mbta_monitor.service daily_reboot.timer
-sudo systemctl start mbta_display.service mbta_monitor.service
+sudo systemctl enable mbta_display.service mbta_web.service mbta_monitor.service daily_reboot.timer
+sudo systemctl start mbta_display.service mbta_web.service mbta_monitor.service
 ```
 
 Daily reboot is scheduled by `daily_reboot.timer` (installer messaging refers to a 3 AM reboot). Inspect with:
@@ -281,6 +291,7 @@ sudo systemctl list-timers daily_reboot.timer
 
 ```bash
 sudo systemctl status mbta_display.service
+sudo systemctl status mbta_web.service
 sudo systemctl status mbta_monitor.service
 
 # View live logs

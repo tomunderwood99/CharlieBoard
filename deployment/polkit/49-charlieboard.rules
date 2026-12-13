@@ -1,0 +1,10 @@
+// Let the CharlieBoard health monitor bounce Wi-Fi during recovery.
+polkit.addRule(function (action, subject) {
+    if (
+        subject.user == "charlieboard" &&
+        (action.id == "org.freedesktop.NetworkManager.network-control" ||
+            action.id == "org.freedesktop.NetworkManager.enable-disable-network")
+    ) {
+        return polkit.Result.YES;
+    }
+});

@@ -82,6 +82,7 @@ Boot
          └─ no association  → AP at 192.168.4.1, blocks until user reboots
      └─ network-online.target
          ├─ mbta_display.service
+         ├─ mbta_web.service
          └─ mbta_monitor.service
 ```
 
@@ -239,8 +240,10 @@ sudo ./deployment/quick_start/uninstall_mbta_controller.sh --remove-config --rem
 - Flask, requests, sseclient, rpi-ws281x, adafruit-blinka, adafruit-circuitpython-neopixel
 
 ### Systemd Services
-- `mbta_display.service` - Main display and web interface
-- `mbta_monitor.service` - Health monitoring (auto-restarts main service)
+- `mbta_display.service` - LED display, running as root
+- `mbta_web.service` - Web interface, running as the `charlieboard` user
+- `mbta_monitor.service` - Health monitoring, running as the `charlieboard` user
+- `mbta_reboot_guard.service` - Reboots after repeated service failures, up to the automatic-reboot limit
 - `daily_reboot.timer` - Daily 3 AM reboot for stability
 - `wifi_configurator.service` *(optional, only with `--with-wifi-helper`)* - Captive-portal WiFi setup at boot
 

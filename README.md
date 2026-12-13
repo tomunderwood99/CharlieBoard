@@ -62,7 +62,7 @@ Alternatively, settings can be modified using the command line `charlieboard`. S
 
 ## Architecture
 
-`runtime/startup.py` starts the web app and `stream/mbta_stream.py`. The stream turns each MBTA event into LED colors. The web app and `charlieboard` write `.env`. The stream only reads it.
+systemd starts the web app, `stream/mbta_stream.py`, and the health monitor. The stream turns each MBTA event into LED colors. The web app and `charlieboard` write `.env`. The stream only reads it.
 
 ```mermaid
 flowchart LR
@@ -75,17 +75,16 @@ flowchart LR
     modes[ModeManager] --> leds[LEDController]
   end
 
-  web -.->|signal| display
   leds --> metrics["metrics.json"]
 ```
 
-A save signals the stream to reload. If the signal misses, the stream reloads `.env` when the file changes. The site reads `logs/metrics.json`, which the stream writes.
+The stream reloads `.env` when the file changes, usually within a second of a save. The site reads `logs/metrics.json`, which the stream writes. The display runs as root so it can drive the LEDs. The web app and health monitor run as the `charlieboard` user.
 
 Station names and LED indexes have to stay in agreement. `tests/test_station_maps.py` checks that every selectable route has both maps, that LED-map names exist in the stop-id map, and that the two directions together fill the strip.
 
 ## Security notes
 
-The web UI has no login and listens on `0.0.0.0:8000`. Use it on a trusted home network. `.env` holds the MBTA API key, so keep that file private.
+The web UI has no login and listens on `0.0.0.0:8000`. Use it on a trusted home network. `.env` holds the MBTA API key. Setup gives that file to the `charlieboard` group with mode 660, so other accounts cannot read it.
 
 The site uses Flask's built-in server with the reloader off. The health check and a browser on the local network are the only callers, and each can wait until the other finishes, so one request at a time is enough. 
 

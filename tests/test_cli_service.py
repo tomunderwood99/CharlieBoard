@@ -10,7 +10,7 @@ class TestRestartDisplayServices(unittest.TestCase):
     def test_success(self):
         with patch("cli.service.subprocess.run", return_value=Mock(returncode=0)) as run:
             self.assertTrue(restart_display_services())
-        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_count, 3)
 
     def test_non_root_asks_sudo_to_prompt(self):
         with (
@@ -23,6 +23,7 @@ class TestRestartDisplayServices(unittest.TestCase):
             commands,
             [
                 ["sudo", "systemctl", "restart", "mbta_display.service"],
+                ["sudo", "systemctl", "restart", "mbta_web.service"],
                 ["sudo", "systemctl", "restart", "mbta_monitor.service"],
             ],
         )
@@ -39,6 +40,7 @@ class TestRestartDisplayServices(unittest.TestCase):
             commands,
             [
                 ["systemctl", "restart", "mbta_display.service"],
+                ["systemctl", "restart", "mbta_web.service"],
                 ["systemctl", "restart", "mbta_monitor.service"],
             ],
         )

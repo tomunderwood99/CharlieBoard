@@ -76,7 +76,7 @@ Valid routes: `Red`, `Blue`, `Orange`, `Green-B`, `Green-C`, `Green-D`, `Green-E
 
 Green-All (one board for every Green branch) is planned and not selectable until `station_led_maps` and `station_id_maps` both have an entry for it.
 
-Route changes require restarting services (station maps and the MBTA stream filter are set at startup). The CLI restarts `mbta_display` and `mbta_monitor` automatically after saving, and asks for the sudo password when it is not already running as root.
+A route change is saved to `.env`. The running stream reloads that file and reconnects with the new route, so the command does not restart the services. Use `charlieboard reboot` when you want a manual restart of the display, web interface, and monitor.
 
 ### Custom .env path
 
@@ -95,4 +95,4 @@ charlieboard --env /path/to/.env show
 | Command | Purpose |
 |---------|---------|
 | `charlieboard status` | System health and metrics |
-| `charlieboard reboot` | Restart display + monitor services. Asks for the sudo password. |
+| `charlieboard reboot` | Restart the display, web, and monitor services. Asks for the sudo password. |

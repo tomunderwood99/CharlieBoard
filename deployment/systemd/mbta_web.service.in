@@ -1,0 +1,25 @@
+[Unit]
+Description=CharlieBoard web interface
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+OnFailure=mbta_reboot_guard.service
+
+[Service]
+Type=simple
+User=charlieboard
+Group=charlieboard
+WorkingDirectory=@PROJECT_DIR@
+Environment=PYTHONUNBUFFERED=1
+Environment=PROJECT_ROOT=@PROJECT_DIR@
+Environment=VENV_PATH=@VENV_PATH@
+ExecStart=@VENV_PATH@/bin/python @PROJECT_DIR@/web_interface/app.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=@PROJECT_DIR@
+
+[Install]
+WantedBy=multi-user.target

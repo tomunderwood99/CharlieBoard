@@ -8,6 +8,7 @@ Day-to-day operations and troubleshooting for CharlieBoard.
 
 ```bash
 sudo systemctl <command> mbta_display.service
+sudo systemctl <command> mbta_web.service
 sudo systemctl <command> mbta_monitor.service
 ```
 
@@ -101,7 +102,7 @@ sudo journalctl -u mbta_display -p err
 
 ```bash
 # Check service status
-sudo systemctl status mbta_display.service
+sudo systemctl status mbta_web.service
 
 # Check if port 8000 is listening
 sudo netstat -tlnp | grep 8000
@@ -129,11 +130,23 @@ tail -f ~/CharlieBoard/logs/*.log
 | Task | Command |
 |------|---------|
 | Check status | `charlieboard status` or `sudo systemctl status mbta_display` |
-| Restart display | `sudo systemctl restart mbta_display.service` |
+| Restart display | `charlieboard reboot` |
 | View live logs | `sudo journalctl -u mbta_display -f` |
 | Edit config | `nano ~/CharlieBoard/.env` |
 | Test LEDs | `sudo -E venv/bin/python scripts/red_test.py` |
 | Find Pi's IP | `hostname -I` |
+
+## Recovery limits
+
+systemd restarts a crashed CharlieBoard service. After repeated failures it asks `mbta_reboot_guard.service` to reboot the Pi. The guard records each automatic reboot in `logs/reboot_counter.json` and allows at most 5 of them in 1 hour. After that it leaves the failed service stopped, so the Pi stays up for inspection. The health monitor has its own limit of 3 reboots in 6 hours.
+
+These units do not set `RuntimeWatchdogSec`. That setting belongs to the system manager. Turning on the hardware watchdog is a separate Raspberry Pi configuration step.
+
+## Later hardware and privilege work
+
+A later design can move LED writes into a small root daemon that receives frames over a Unix socket, so the stream itself need not run as root.
+
+WS2812B over SPI avoids `/dev/mem` and is the path to a Raspberry Pi 5. The current boards use GPIO 18, so that change needs different hardware wiring.
 
 ## Additional Resources
 

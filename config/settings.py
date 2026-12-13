@@ -226,10 +226,16 @@ class SettingsManager:
                     return
             with open(self.env_file) as src, open(backup_file, "w") as dst:
                 dst.write(src.read())
-            if os.geteuid() == 0 and os.path.exists(self.env_file):
+            if os.path.exists(self.env_file):
                 env_stat = os.stat(self.env_file)
-                os.chown(backup_file, env_stat.st_uid, env_stat.st_gid)
-                os.chmod(backup_file, 0o644)
+                os.chmod(backup_file, env_stat.st_mode)
+                try:
+                    os.chown(backup_file, env_stat.st_uid, env_stat.st_gid)
+                except OSError:
+                    try:
+                        os.chown(backup_file, -1, env_stat.st_gid)
+                    except OSError as exc:
+                        logger.debug("Could not copy .env backup group: %s", exc)
         except Exception as e:
             logger.warning(f"Failed to create .env backup: {e}")
 
@@ -249,6 +255,12 @@ class SettingsManager:
         owned by whoever is saving.
         """
         directory = os.path.dirname(os.path.abspath(self.env_file)) or "."
+        saved_acl = None
+        if os.path.exists(self.env_file) and hasattr(os, "getxattr"):
+            try:
+                saved_acl = os.getxattr(self.env_file, "system.posix_acl_access")
+            except OSError:
+                saved_acl = None
         fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".env.", suffix=".tmp")
         try:
             with os.fdopen(fd, "w") as handle:
@@ -265,6 +277,17 @@ class SettingsManager:
                     os.chown(tmp_path, original.st_uid, original.st_gid)
                 except OSError as exc:
                     logger.debug("Could not copy .env owner: %s", exc)
+                    # The login user may not be allowed to restore the owner.
+                    # Restoring the group keeps the web service able to write.
+                    try:
+                        os.chown(tmp_path, -1, original.st_gid)
+                    except OSError as group_exc:
+                        logger.debug("Could not copy .env group: %s", group_exc)
+                if saved_acl is not None and hasattr(os, "setxattr"):
+                    try:
+                        os.setxattr(tmp_path, "system.posix_acl_access", saved_acl)
+                    except OSError as exc:
+                        logger.debug("Could not copy .env ACL: %s", exc)
             os.replace(tmp_path, self.env_file)
             tmp_path = None
         finally:

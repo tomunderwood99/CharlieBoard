@@ -13,7 +13,6 @@ from config.validation import (
 )
 
 from cli.colors import format_color, parse_color
-from cli.service import restart_display_services
 
 # CLI color name -> settings dict key
 COLOR_NAME_MAP = {
@@ -108,8 +107,7 @@ def cmd_set_route(settings_manager: SettingsManager, route: str) -> int:
         return 1
 
     print(f"Route set to {route}.")
-    if not restart_display_services():
-        return 1
+    print("Running display will pick up the new route from the settings file.")
     return 0
 
 

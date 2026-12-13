@@ -31,7 +31,9 @@ sudo apt update && sudo apt install -y git python3-pip
 cd ~
 git clone --filter=blob:none --sparse https://github.com/tomunderwood99/CharlieBoard.git
 
-# Sparse checkout is used to exclude the 'hardware/' directory, containing KiCAD/PCB design files from the clone. If you need the files, do a traditional clone or run: 'git spares-checkout disable'
+# Sparse checkout is used to exclude the 'hardware/' directory, containing 
+# KiCAD/PCB design files from the clone. If you need the files, do a traditional
+# clone or run: 'git spares-checkout disable'
 
 cd CharlieBoard
 git sparse-checkout set --no-cone '/*' '!hardware'
@@ -60,20 +62,24 @@ Alternatively, settings can be modified using the command line `charlieboard`. S
 
 ## Architecture
 
-`runtime/startup.py` starts two processes: the web app and `main/mbta_stream.py`. The stream reads MBTA vehicle events and hands each one to `ModeManager`, which picks a display mode and sends colors to `LEDController`. Those two run inside the stream process. The web app and the `charlieboard` command read and write `.env`. The stream only reads that file. After a save, the web app signals the stream so the board updates immediately. If the signal does not land, the stream still reloads `.env` when the file's modification time changes. The stream writes `logs/metrics.json`, and the website reads it.
+`runtime/startup.py` starts the web app and `main/mbta_stream.py`. The stream turns each MBTA event into LED colors. The web app and `charlieboard` write `.env`. The stream only reads it.
 
 ```mermaid
 flowchart LR
-  startup[startup.py] --> web[web_app]
-  startup --> stream[mbta_stream]
-  web <--> envFile[".env"]
-  envFile --> stream
-  web -.->|signal| stream
-  stream --> modes[ModeManager]
-  modes --> leds[LEDController]
-  stream --> metrics[metrics.json]
-  metrics --> web
+  web[Web app] --> env[".env"]
+  cli[charlieboard] --> env
+  env --> display
+
+  subgraph display [mbta_stream]
+    direction TB
+    modes[ModeManager] --> leds[LEDController]
+  end
+
+  web -.->|signal| display
+  leds --> metrics["metrics.json"]
 ```
+
+A save signals the stream to reload. If the signal misses, the stream reloads `.env` when the file changes. The site reads `logs/metrics.json`, which the stream writes.
 
 Station names and LED indexes have to stay in agreement. `tests/test_station_maps.py` checks that every selectable route has both maps, that LED-map names exist in the stop-id map, and that the two directions together fill the strip.
 

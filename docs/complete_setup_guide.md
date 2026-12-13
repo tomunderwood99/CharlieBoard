@@ -6,8 +6,7 @@ This guide walks through setting up **CharlieBoard** on a fresh Raspberry Pi Zer
 
 ```bash
 cd ~/CharlieBoard   # or your clone directory
-chmod +x deployment/quick_start/setup_mbta_controller.sh
-sudo ./deployment/quick_start/setup_mbta_controller.sh
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
 That script performs the same stages as this document: system packages, timezone, virtualenv, `pip install -e ".[pi]"`, `.env` creation, systemd units rendered from templates, log directory, service install, optional LED test, and the `charlieboard` command on PATH. Use this guide if you need to install or debug step by step.

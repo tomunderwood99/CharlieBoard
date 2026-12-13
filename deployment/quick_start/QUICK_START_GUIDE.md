@@ -28,8 +28,7 @@ This skips the PCB design files and stays in effect across later `git pull`s. To
 ### Step 2: Run Setup Script
 
 ```bash
-chmod +x deployment/quick_start/setup_mbta_controller.sh
-sudo ./deployment/quick_start/setup_mbta_controller.sh
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
 ### Step 3: Answer Prompts
@@ -93,8 +92,8 @@ When the AP is up, connect to it from a phone (most devices auto-launch the capt
 The setup script asks interactively (default **No** — just press Enter to skip). To skip the prompt entirely in either direction:
 
 ```bash
-sudo ./deployment/quick_start/setup_mbta_controller.sh --with-wifi-helper
-sudo ./deployment/quick_start/setup_mbta_controller.sh --no-wifi-helper
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh --with-wifi-helper
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh --no-wifi-helper
 ```
 
 Additional flags forwarded to the helper's own `setup.sh`:

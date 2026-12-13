@@ -38,14 +38,12 @@ git clone --filter=blob:none --sparse https://github.com/tomunderwood99/CharlieB
 cd CharlieBoard
 git sparse-checkout set --no-cone '/*' '!hardware'
 
-chmod +x deployment/quick_start/setup_mbta_controller.sh
-
 # Optional: use flags to set custom recovery wifi settings:
 # --with-wifi-helper
 # --ap-ssid "CustomWifiName"
 # --ap-password "YourStrongPassword"
 
-sudo ./deployment/quick_start/setup_mbta_controller.sh
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
 Follow the prompts to finish setting up your data stream. Settings can be changed using the web interface, accessable at `http://your-hostname.local:8000` on your local network. A reverse proxy can be set up to access the portal at 'hostname.local' - see the [nginx reverse proxy setup guide](docs/nginx_reverse_proxy_setup.md) for details. 

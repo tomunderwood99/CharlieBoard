@@ -7,17 +7,17 @@ Wants=network-online.target
 Type=simple
 User=root
 Group=root
-# Use environment variables for paths
-WorkingDirectory=/home/pi/CharlieBoard
-Environment=PROJECT_ROOT=/home/pi/CharlieBoard
-Environment=VENV_PATH=/home/pi/CharlieBoard/venv
+# Paths are filled in at install time. The placeholders stay in git.
+WorkingDirectory=@PROJECT_DIR@
+Environment=PROJECT_ROOT=@PROJECT_DIR@
+Environment=VENV_PATH=@VENV_PATH@
 # Delay startup to allow display service to fully initialize
 ExecStartPre=/bin/sleep 15
-ExecStart=/home/pi/CharlieBoard/venv/bin/python -u /home/pi/CharlieBoard/monitoring/health_monitor.py
+ExecStart=@VENV_PATH@/bin/python -u @PROJECT_DIR@/monitoring/health_monitor.py
 Restart=always
 RestartSec=10
 # Logs go directly to logs/system_health.log via Python's RotatingFileHandler
 # stdout/stderr captured by journalctl if needed: journalctl -u mbta_monitor
 
 [Install]
-WantedBy=multi-user.target 
+WantedBy=multi-user.target

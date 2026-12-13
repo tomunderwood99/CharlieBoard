@@ -10,7 +10,7 @@ How to adapt The CharlieBoard for transit systems other than the MBTA.
 
 | Component | File | Change Required |
 |-----------|------|-----------------|
-| API Integration | `main/mbta_stream.py` | Yes |
+| API Integration | `stream/mbta_stream.py` | Yes |
 | Station ID Maps | `config/station_id_maps.py` | Yes |
 | Station LED Maps | `config/station_led_maps.py` | Yes |
 | PCB/Map Design | `hardware/` | Yes |
@@ -123,7 +123,7 @@ station_led_maps = {
 
 ## Step 4: Modify API Integration
 
-Modify `main/mbta_stream.py` for your API:
+Modify `stream/mbta_stream.py` for your API:
 
 ### Key Changes Needed
 

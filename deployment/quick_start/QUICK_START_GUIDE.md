@@ -271,10 +271,7 @@ PROJECT_DIR=$(pwd)
 VENV_PATH="$PROJECT_DIR/venv"
 ```
 
-Service files updated dynamically via `sed`:
-```bash
-sed -i "s|WorkingDirectory=.*|WorkingDirectory=$PROJECT_DIR|g" deployment/systemd/*.service
-```
+Service files are rendered from `deployment/systemd/*.service.in` into `/etc/systemd/system/`. The templates keep `@PROJECT_DIR@` and `@VENV_PATH@`, so a later `git pull` does not see install paths in the checkout.
 
 ### Why sudo Required
 - Installs system packages

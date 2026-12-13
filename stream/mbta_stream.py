@@ -54,7 +54,7 @@ from display.modes.vehicle_mode import VehicleMode
 from monitoring.metrics import SystemMetrics
 from monitoring.network_monitor import NetworkMonitor
 
-from main.mbta_api import fetch_route_vehicles
+from stream.mbta_api import fetch_route_vehicles
 
 # Import additional modes here as they are created
 

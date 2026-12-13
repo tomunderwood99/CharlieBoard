@@ -69,8 +69,8 @@ if [ "$EUID" -ne 0 ]; then
     exit 1
 fi
 
-if [ ! -f "runtime/startup.py" ] || [ ! -f "setup.py" ]; then
-    log_error "Cannot find runtime/startup.py or setup.py"
+if [ ! -f "runtime/startup.py" ] || [ ! -f "pyproject.toml" ]; then
+    log_error "Cannot find runtime/startup.py or pyproject.toml"
     log_error "Please run this script from the CharlieBoard repository root"
     exit 1
 fi

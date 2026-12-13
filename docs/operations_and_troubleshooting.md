@@ -56,7 +56,7 @@ Most settings can also be changed via the web interface without restart.
 ```bash
 cd ~/mbta_led_controller
 source venv/bin/activate
-sudo -E venv/bin/python tests/red_test.py
+sudo -E venv/bin/python scripts/red_test.py
 ```
 
 **2. Check wiring:**
@@ -132,7 +132,7 @@ tail -f ~/mbta_led_controller/logs/*.log
 | Restart display | `sudo systemctl restart mbta_display.service` |
 | View live logs | `sudo journalctl -u mbta_display -f` |
 | Edit config | `nano ~/mbta_led_controller/.env` |
-| Test LEDs | `sudo -E venv/bin/python tests/red_test.py` |
+| Test LEDs | `sudo -E venv/bin/python scripts/red_test.py` |
 | Find Pi's IP | `hostname -I` |
 
 ## Additional Resources

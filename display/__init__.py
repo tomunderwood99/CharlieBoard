@@ -14,14 +14,16 @@ if TYPE_CHECKING:
     from .controller.led_controller import LEDController
     from .mode_manager import ModeManager
 
-__all__ = ['LEDController', 'ModeManager']
+__all__ = ["LEDController", "ModeManager"]
 
 
 def __getattr__(name: str):
-    if name == 'LEDController':
+    if name == "LEDController":
         from .controller.led_controller import LEDController
+
         return LEDController
-    if name == 'ModeManager':
+    if name == "ModeManager":
         from .mode_manager import ModeManager
+
         return ModeManager
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

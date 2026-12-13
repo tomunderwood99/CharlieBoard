@@ -66,20 +66,28 @@ If you want to disable this for lower resource usage, you can remove the Network
 initialization from mbta_stream.py and handle network status purely based on SSE failures.
 """
 
-import subprocess
-import time
 import logging
+import subprocess
 import threading
-from typing import Optional, Callable
+import time
+from collections.abc import Callable
 from datetime import datetime
-from monitoring.connectivity import WIFI_IFACE, enable_wifi_autoconnect, gateway_reachable, internet_reachable, setup_portal_active
+
 from config.constants import (
-    NETWORK_MAX_RETRIES,
     NETWORK_CHECK_INTERVAL_SECONDS,
+    NETWORK_MAX_RETRIES,
     NETWORK_REQUEST_TIMEOUT_SECONDS,
     WIFI_INTERFACE_DOWN_WAIT_SECONDS,
     WIFI_INTERFACE_UP_WAIT_SECONDS,
     WIFI_RECONNECTION_WAIT_SECONDS,
+)
+
+from monitoring.connectivity import (
+    WIFI_IFACE,
+    enable_wifi_autoconnect,
+    gateway_reachable,
+    internet_reachable,
+    setup_portal_active,
 )
 
 logger = logging.getLogger(__name__)
@@ -101,16 +109,19 @@ def _network_manager_active() -> bool:
         # Missing systemctl, sandbox, etc. — assume non-NM environment.
         return False
 
+
 class NetworkMonitor:
     """Monitors network connectivity and handles reconnection attempts."""
-    
-    def __init__(self, 
-                 on_disconnect: Optional[Callable] = None,
-                 on_reconnect: Optional[Callable] = None,
-                 max_retries: int = NETWORK_MAX_RETRIES,
-                 check_interval: int = NETWORK_CHECK_INTERVAL_SECONDS):
+
+    def __init__(
+        self,
+        on_disconnect: Callable | None = None,
+        on_reconnect: Callable | None = None,
+        max_retries: int = NETWORK_MAX_RETRIES,
+        check_interval: int = NETWORK_CHECK_INTERVAL_SECONDS,
+    ):
         """Initialize the network monitor.
-        
+
         Args:
             on_disconnect: Callback function when network disconnects
             on_reconnect: Callback function when network reconnects
@@ -121,7 +132,7 @@ class NetworkMonitor:
         self.on_reconnect = on_reconnect
         self.max_retries = max_retries
         self.check_interval = check_interval
-        
+
         self._is_connected = True
         self._last_connected = datetime.now()
         self._retry_count = 0
@@ -130,15 +141,15 @@ class NetworkMonitor:
 
         # Cache the network backend on first reconnect attempt so we don't
         # shell out to `systemctl is-active` on every retry.
-        self._uses_network_manager: Optional[bool] = None
+        self._uses_network_manager: bool | None = None
 
         # Start monitoring thread
         self._monitor_thread = threading.Thread(target=self._monitor_connection, daemon=True)
         self._monitor_thread.start()
-    
+
     def _check_connection(self) -> bool:
         """Check if network is connected.
-        
+
         Returns:
             bool: True if connected
         """
@@ -172,7 +183,9 @@ class NetworkMonitor:
             if disc.returncode != 0:
                 logger.warning(
                     "nmcli device disconnect %s failed (rc=%s): %s",
-                    WIFI_IFACE, disc.returncode, disc.stderr.strip(),
+                    WIFI_IFACE,
+                    disc.returncode,
+                    disc.stderr.strip(),
                 )
                 # Don't bail — `device connect` below can still recover an
                 # already-disconnected device.
@@ -187,7 +200,9 @@ class NetworkMonitor:
             if conn.returncode != 0:
                 logger.warning(
                     "nmcli device connect %s failed (rc=%s): %s",
-                    WIFI_IFACE, conn.returncode, conn.stderr.strip(),
+                    WIFI_IFACE,
+                    conn.returncode,
+                    conn.stderr.strip(),
                 )
                 return False
             return True
@@ -240,7 +255,9 @@ class NetworkMonitor:
         # client link to repair, and `nmcli device disconnect` would tear the
         # portal down under whoever is using it.
         if setup_portal_active():
-            logger.info("headless_wifi_helper setup/recovery is in progress; skipping Wi-Fi bounce.")
+            logger.info(
+                "headless_wifi_helper setup/recovery is in progress; skipping Wi-Fi bounce."
+            )
             return False
 
         # If the router still answers, the outage is upstream of us (ISP /
@@ -276,12 +293,12 @@ class NetworkMonitor:
         if not bounced:
             return False
         return self._check_connection()
-    
+
     def _monitor_connection(self) -> None:
         """Monitor network connection and handle reconnection."""
         while self._should_run:
             is_connected = self._check_connection()
-            
+
             with self._lock:
                 if is_connected and not self._is_connected:
                     # Network restored
@@ -291,19 +308,24 @@ class NetworkMonitor:
                     self._retry_count = 0
                     if self.on_reconnect:
                         self.on_reconnect()
-                
+
                 elif not is_connected and self._is_connected:
                     # Network lost
                     logger.warning("Network connection lost")
                     self._is_connected = False
                     if self.on_disconnect:
                         self.on_disconnect()
-                    
+
                     # Attempt reconnection
-                    while (not self._is_connected and 
-                           self._retry_count < self.max_retries and 
-                           self._should_run):
-                        logger.info(f"Attempting reconnection (attempt {self._retry_count + 1}/{self.max_retries})")
+                    while (
+                        not self._is_connected
+                        and self._retry_count < self.max_retries
+                        and self._should_run
+                    ):
+                        attempt = self._retry_count + 1
+                        logger.info(
+                            f"Attempting reconnection (attempt {attempt}/{self.max_retries})"
+                        )
                         if self._attempt_reconnect():
                             self._is_connected = True
                             self._last_connected = datetime.now()
@@ -312,31 +334,31 @@ class NetworkMonitor:
                             break
                         self._retry_count += 1
                         time.sleep(WIFI_RECONNECTION_WAIT_SECONDS)  # Wait between attempts
-            
+
             time.sleep(self.check_interval)
-    
+
     def is_connected(self) -> bool:
         """Check if network is currently connected.
-        
+
         Returns:
             bool: True if connected
         """
         with self._lock:
             return self._is_connected
-    
+
     def get_status(self) -> dict:
         """Get current network status.
-        
+
         Returns:
             dict: Network status information
         """
         with self._lock:
             return {
-                'connected': self._is_connected,
-                'last_connected': self._last_connected.isoformat(),
-                'retry_count': self._retry_count
+                "connected": self._is_connected,
+                "last_connected": self._last_connected.isoformat(),
+                "retry_count": self._retry_count,
             }
-    
+
     def cleanup(self) -> None:
         """Clean up resources."""
         self._should_run = False

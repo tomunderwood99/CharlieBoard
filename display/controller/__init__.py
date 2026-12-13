@@ -6,4 +6,4 @@ Physical LED strip control functionality.
 
 from .led_controller import LEDController
 
-__all__ = ['LEDController']
+__all__ = ["LEDController"]

@@ -1,36 +1,38 @@
 """Show and set handlers for CharlieBoard settings."""
-import sys
-from typing import Dict, Any, Optional
 
+import sys
+from typing import Any
+
+from config.constants import BRIGHTNESS_MAX, BRIGHTNESS_MIN
 from config.settings import SettingsManager
 from config.validation import (
-    VALID_ROUTES,
     VALID_DISPLAY_MODES,
     VALID_POWER_STATES,
+    VALID_ROUTES,
     validate_brightness,
 )
-from config.constants import BRIGHTNESS_MIN, BRIGHTNESS_MAX
-from cli.colors import parse_color, format_color
+
+from cli.colors import format_color, parse_color
 from cli.service import restart_display_services
 
 # CLI color name -> settings dict key
 COLOR_NAME_MAP = {
-    'stopped': 'stopped_color',
-    'incoming': 'incoming_color',
-    'transit': 'transit_color',
-    'min_speed': 'min_speed_color',
-    'max_speed': 'max_speed_color',
-    'null_speed': 'null_speed_color',
-    'min_occupancy': 'min_occupancy_color',
-    'max_occupancy': 'max_occupancy_color',
-    'null_occupancy': 'null_occupancy_color',
+    "stopped": "stopped_color",
+    "incoming": "incoming_color",
+    "transit": "transit_color",
+    "min_speed": "min_speed_color",
+    "max_speed": "max_speed_color",
+    "null_speed": "null_speed_color",
+    "min_occupancy": "min_occupancy_color",
+    "max_occupancy": "max_occupancy_color",
+    "null_occupancy": "null_occupancy_color",
 }
 
 MODE_COLORS = {
-    'vehicles': ['stopped_color', 'incoming_color', 'transit_color'],
-    'speed': ['min_speed_color', 'max_speed_color', 'null_speed_color'],
-    'occupancy': ['min_occupancy_color', 'max_occupancy_color', 'null_occupancy_color'],
-    'rainbow': [],
+    "vehicles": ["stopped_color", "incoming_color", "transit_color"],
+    "speed": ["min_speed_color", "max_speed_color", "null_speed_color"],
+    "occupancy": ["min_occupancy_color", "max_occupancy_color", "null_occupancy_color"],
+    "rainbow": [],
 }
 
 
@@ -44,15 +46,15 @@ def _color_label(settings_key: str) -> str:
 def cmd_show(settings_manager: SettingsManager) -> int:
     """Print current settings."""
     settings = settings_manager.load_settings()
-    
+
     print(f"Route:        {settings.get('route', 'unknown')}")
     print(f"Display mode: {settings.get('display_mode', 'unknown')}")
     print(f"Power:        {settings.get('power_switch', 'unknown')}")
     print(f"Bedtime:      {settings.get('bedtime_start')} - {settings.get('bedtime_end')}")
     print(f"Brightness:   {settings.get('brightness')}")
     print()
-    
-    mode = settings.get('display_mode', 'vehicles')
+
+    mode = settings.get("display_mode", "vehicles")
     color_keys = MODE_COLORS.get(mode, [])
     if color_keys:
         print(f"Colors ({mode}):")
@@ -60,15 +62,15 @@ def cmd_show(settings_manager: SettingsManager) -> int:
             rgb = settings.get(key, [0, 0, 0])
             label = _color_label(key)
             print(f"  {label:16} {format_color(rgb)}")
-    elif mode == 'rainbow':
+    elif mode == "rainbow":
         print("Colors: (rainbow mode uses animated colors)")
-    
+
     print()
     print("All colors:")
     for name, key in sorted(COLOR_NAME_MAP.items()):
         rgb = settings.get(key, [0, 0, 0])
         print(f"  {name:16} {format_color(rgb)}")
-    
+
     print()
     print(f"Settings file: {settings_manager.env_file}")
     return 0
@@ -76,7 +78,7 @@ def cmd_show(settings_manager: SettingsManager) -> int:
 
 def _save_and_report(
     settings_manager: SettingsManager,
-    updates: Dict[str, Any],
+    updates: dict[str, Any],
     *,
     preserve_route: bool = True,
     message: str,
@@ -97,14 +99,14 @@ def cmd_set_route(settings_manager: SettingsManager, route: str) -> int:
             file=sys.stderr,
         )
         return 1
-    
+
     if not settings_manager.patch_settings(
-        {'route': route},
+        {"route": route},
         preserve_route=False,
     ):
         print("Failed to save route.", file=sys.stderr)
         return 1
-    
+
     print(f"Route set to {route}.")
     if not restart_display_services():
         return 1
@@ -120,7 +122,7 @@ def cmd_set_mode(settings_manager: SettingsManager, mode: str) -> int:
         return 1
     return _save_and_report(
         settings_manager,
-        {'display_mode': mode},
+        {"display_mode": mode},
         message=f"Display mode set to {mode}.",
     )
 
@@ -137,7 +139,7 @@ def cmd_set_brightness(settings_manager: SettingsManager, brightness: str) -> in
         return 1
     return _save_and_report(
         settings_manager,
-        {'brightness': value},
+        {"brightness": value},
         message=f"Brightness set to {value}.",
     )
 
@@ -152,32 +154,32 @@ def cmd_set_power(settings_manager: SettingsManager, power: str) -> int:
         return 1
     return _save_and_report(
         settings_manager,
-        {'power_switch': power},
+        {"power_switch": power},
         message=f"Power switch set to {power}.",
     )
 
 
 def cmd_set_bedtime(
     settings_manager: SettingsManager,
-    start: Optional[str],
-    end: Optional[str],
+    start: str | None,
+    end: str | None,
 ) -> int:
     if start is None and end is None:
         print("Provide --start and/or --end (HH:MM).", file=sys.stderr)
         return 1
-    
+
     updates = {}
     if start is not None:
-        updates['bedtime_start'] = start
+        updates["bedtime_start"] = start
     if end is not None:
-        updates['bedtime_end'] = end
-    
+        updates["bedtime_end"] = end
+
     parts = []
     if start is not None:
         parts.append(f"start {start}")
     if end is not None:
         parts.append(f"end {end}")
-    
+
     return _save_and_report(
         settings_manager,
         updates,
@@ -190,22 +192,22 @@ def cmd_set_color(
     color_name: str,
     color_value: str,
 ) -> int:
-    color_name = color_name.lower().replace('-', '_')
+    color_name = color_name.lower().replace("-", "_")
     settings_key = COLOR_NAME_MAP.get(color_name)
     if settings_key is None:
-        valid = ', '.join(sorted(COLOR_NAME_MAP.keys()))
+        valid = ", ".join(sorted(COLOR_NAME_MAP.keys()))
         print(
             f"Unknown color '{color_name}'. Valid names: {valid}",
             file=sys.stderr,
         )
         return 1
-    
+
     try:
         rgb = parse_color(color_value)
     except ValueError as e:
         print(str(e), file=sys.stderr)
         return 1
-    
+
     return _save_and_report(
         settings_manager,
         {settings_key: rgb},

@@ -10,16 +10,10 @@ from __future__ import annotations
 
 import contextlib
 import os
-import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from unittest import mock
-
-# Add project root to Python path
-current_dir = os.path.dirname(os.path.abspath(__file__))
-project_root = os.path.dirname(current_dir)
-if project_root not in sys.path:
-    sys.path.insert(0, project_root)
 
 from monitoring.connectivity import (
     connection_is_ap,
@@ -85,8 +79,11 @@ class DecideRecoveryTests(unittest.TestCase):
 class BounceAndRateLimitTests(unittest.TestCase):
     def bounce(self, **overrides):
         params = dict(
-            ap_mode=False, internet_ok=False, gateway_ok=True,
-            unhealthy_seconds=0, seconds_since_last_bounce=None,
+            ap_mode=False,
+            internet_ok=False,
+            gateway_ok=True,
+            unhealthy_seconds=0,
+            seconds_since_last_bounce=None,
             unhealthy_threshold_seconds=300,
             upstream_wait_seconds=3600,
             local_fault_cooldown_seconds=600,
@@ -109,8 +106,12 @@ class BounceAndRateLimitTests(unittest.TestCase):
             with self.subTest(gateway=gw):
                 self.assertFalse(self.bounce(gateway_ok=gw, unhealthy_seconds=299))
                 self.assertTrue(self.bounce(gateway_ok=gw, unhealthy_seconds=300))
-                self.assertFalse(self.bounce(gateway_ok=gw, unhealthy_seconds=700, seconds_since_last_bounce=100))
-                self.assertTrue(self.bounce(gateway_ok=gw, unhealthy_seconds=900, seconds_since_last_bounce=600))
+                self.assertFalse(
+                    self.bounce(gateway_ok=gw, unhealthy_seconds=700, seconds_since_last_bounce=100)
+                )
+                self.assertTrue(
+                    self.bounce(gateway_ok=gw, unhealthy_seconds=900, seconds_since_last_bounce=600)
+                )
 
     def test_reboot_allowed_sliding_window(self):
         kw = dict(now=10_000.0, max_reboots=3, window_seconds=1000)
@@ -128,8 +129,12 @@ class BounceAndRateLimitTests(unittest.TestCase):
 class HelperRunningTests(unittest.TestCase):
     def _run(self, stdout=None, exc=None):
         from monitoring.connectivity import helper_portal_running
-        with mock.patch("monitoring.connectivity.subprocess.run",
-                        side_effect=exc, return_value=mock.Mock(stdout=stdout)):
+
+        with mock.patch(
+            "monitoring.connectivity.subprocess.run",
+            side_effect=exc,
+            return_value=mock.Mock(stdout=stdout),
+        ):
             return helper_portal_running()
 
     def test_states(self):
@@ -168,17 +173,25 @@ class ParserTests(unittest.TestCase):
 class ApModeTests(unittest.TestCase):
     def test_parse_wireless_mode_bare_and_keyed(self):
         self.assertEqual(parse_wireless_mode("ap\n"), "ap")
-        self.assertEqual(parse_wireless_mode("802-11-wireless.mode:infrastructure\n"), "infrastructure")
+        self.assertEqual(
+            parse_wireless_mode("802-11-wireless.mode:infrastructure\n"), "infrastructure"
+        )
         self.assertEqual(parse_wireless_mode("802-11-wireless.mode:AP"), "ap")
         self.assertIsNone(parse_wireless_mode(""))
 
     def test_helper_hotspot_is_recognised_by_name_without_nmcli(self):
-        with mock.patch("monitoring.connectivity.subprocess.run", side_effect=AssertionError("must not shell out")):
+        with mock.patch(
+            "monitoring.connectivity.subprocess.run",
+            side_effect=AssertionError("must not shell out"),
+        ):
             self.assertTrue(connection_is_ap("Hotspot"))
 
     def test_other_profile_checked_via_mode(self):
         def fake_run(cmd, **kw):
-            return mock.Mock(returncode=0, stdout="ap\n" if cmd[-1] == "MyAP" else "infrastructure\n")
+            return mock.Mock(
+                returncode=0, stdout="ap\n" if cmd[-1] == "MyAP" else "infrastructure\n"
+            )
+
         with mock.patch("monitoring.connectivity.subprocess.run", side_effect=fake_run):
             self.assertTrue(connection_is_ap("MyAP"))
             self.assertFalse(connection_is_ap("HomeWifi"))
@@ -213,15 +226,16 @@ class HealthServiceRecoveryTests(unittest.TestCase):
     def setUp(self):
         self.service = self.hm.SystemHealthService()
 
-    def _choose(self, *, internet, gateway, name="HomeWifi", quiet=False,
-                helper_running=False):
+    def _choose(self, *, internet, gateway, name="HomeWifi", quiet=False, helper_running=False):
         hm = self.hm
-        with mock.patch.object(hm, "internet_reachable", return_value=internet), \
-             mock.patch.object(hm, "gateway_reachable", return_value=gateway), \
-             mock.patch.object(hm, "active_wifi_connection_name", return_value=name), \
-             mock.patch.object(hm, "connection_is_ap", side_effect=lambda n: n == "Hotspot"), \
-             mock.patch.object(hm, "helper_portal_running", return_value=helper_running), \
-             mock.patch.object(hm, "is_mbta_quiet_hours", return_value=quiet):
+        with (
+            mock.patch.object(hm, "internet_reachable", return_value=internet),
+            mock.patch.object(hm, "gateway_reachable", return_value=gateway),
+            mock.patch.object(hm, "active_wifi_connection_name", return_value=name),
+            mock.patch.object(hm, "connection_is_ap", side_effect=lambda n: n == "Hotspot"),
+            mock.patch.object(hm, "helper_portal_running", return_value=helper_running),
+            mock.patch.object(hm, "is_mbta_quiet_hours", return_value=quiet),
+        ):
             return self.service._choose_recovery()
 
     def test_isp_outage_waits(self):
@@ -234,10 +248,12 @@ class HealthServiceRecoveryTests(unittest.TestCase):
 
         # And the probes are not even run while the portal is up.
         hm = self.hm
-        with mock.patch.object(hm, "active_wifi_connection_name", return_value="Hotspot"), \
-             mock.patch.object(hm, "internet_reachable") as inet, \
-             mock.patch.object(hm, "gateway_reachable") as gw, \
-             mock.patch.object(hm, "is_mbta_quiet_hours", return_value=False):
+        with (
+            mock.patch.object(hm, "active_wifi_connection_name", return_value="Hotspot"),
+            mock.patch.object(hm, "internet_reachable") as inet,
+            mock.patch.object(hm, "gateway_reachable") as gw,
+            mock.patch.object(hm, "is_mbta_quiet_hours", return_value=False),
+        ):
             self.assertIs(self.service._choose_recovery(), Recovery.WAIT)
             inet.assert_not_called()
             gw.assert_not_called()
@@ -259,15 +275,17 @@ class HealthServiceRecoveryTests(unittest.TestCase):
         hm = self.hm
         svc = self.service
         decisions = iter([Recovery.WAIT, Recovery.REBOOT, Recovery.REBOOT])
-        with mock.patch.object(svc, "wait_for_display_service"), \
-             mock.patch.object(svc, "check_health", return_value=False), \
-             mock.patch.object(svc, "should_reboot", return_value=True), \
-             mock.patch.object(svc, "_choose_recovery", side_effect=lambda: next(decisions)), \
-             mock.patch.object(svc, "_maybe_bounce_wifi"), \
-             mock.patch.object(svc, "_reboot_permitted", return_value=True), \
-             mock.patch.object(svc, "_record_reboot"), \
-             mock.patch.object(hm.time, "sleep"), \
-             mock.patch.object(hm.subprocess, "run") as run:
+        with (
+            mock.patch.object(svc, "wait_for_display_service"),
+            mock.patch.object(svc, "check_health", return_value=False),
+            mock.patch.object(svc, "should_reboot", return_value=True),
+            mock.patch.object(svc, "_choose_recovery", side_effect=lambda: next(decisions)),
+            mock.patch.object(svc, "_maybe_bounce_wifi"),
+            mock.patch.object(svc, "_reboot_permitted", return_value=True),
+            mock.patch.object(svc, "_record_reboot"),
+            mock.patch.object(hm.time, "sleep"),
+            mock.patch.object(hm.subprocess, "run") as run,
+        ):
             svc.run()
         # Cycle 1 waited, cycle 2 (Internet back) only restarted the clock,
         # cycle 3 (still unhealthy after the grace window) rebooted.
@@ -285,15 +303,17 @@ class HealthServiceRecoveryTests(unittest.TestCase):
             if len(sleeps) >= 2:
                 raise KeyboardInterrupt
 
-        with mock.patch.object(svc, "wait_for_display_service"), \
-             mock.patch.object(svc, "check_health", return_value=False), \
-             mock.patch.object(svc, "should_reboot", return_value=True), \
-             mock.patch.object(svc, "_choose_recovery", return_value=Recovery.REBOOT), \
-             mock.patch.object(svc, "_maybe_bounce_wifi") as bounce, \
-             mock.patch.object(svc, "_reboot_permitted", return_value=False), \
-             mock.patch.object(svc, "_record_reboot") as record, \
-             mock.patch.object(hm.time, "sleep", side_effect=stop_after_two), \
-             mock.patch.object(hm.subprocess, "run") as run:
+        with (
+            mock.patch.object(svc, "wait_for_display_service"),
+            mock.patch.object(svc, "check_health", return_value=False),
+            mock.patch.object(svc, "should_reboot", return_value=True),
+            mock.patch.object(svc, "_choose_recovery", return_value=Recovery.REBOOT),
+            mock.patch.object(svc, "_maybe_bounce_wifi") as bounce,
+            mock.patch.object(svc, "_reboot_permitted", return_value=False),
+            mock.patch.object(svc, "_record_reboot") as record,
+            mock.patch.object(hm.time, "sleep", side_effect=stop_after_two),
+            mock.patch.object(hm.subprocess, "run") as run,
+        ):
             svc.run()
         run.assert_not_called()
         record.assert_not_called()
@@ -303,8 +323,10 @@ class HealthServiceRecoveryTests(unittest.TestCase):
         hm = self.hm
         with _in_tempdir():
             path = os.path.join(os.getcwd(), "h.json")
-            with mock.patch.object(hm, "HEALTH_MONITOR_REBOOT_HISTORY_FILE", path), \
-                 mock.patch.object(hm, "HEALTH_MONITOR_MAX_REBOOTS", 2):
+            with (
+                mock.patch.object(hm, "HEALTH_MONITOR_REBOOT_HISTORY_FILE", path),
+                mock.patch.object(hm, "HEALTH_MONITOR_MAX_REBOOTS", 2),
+            ):
                 self.assertTrue(self.service._reboot_permitted())
                 self.service._record_reboot()
                 self.assertTrue(self.service._reboot_permitted())
@@ -321,6 +343,54 @@ class HealthServiceRecoveryTests(unittest.TestCase):
         with mock.patch.object(self.hm, "internet_reachable", side_effect=RuntimeError("boom")):
             action = self.service._choose_recovery()
         self.assertIs(action, Recovery.REBOOT)
+
+    def test_check_health_and_display_wait(self):
+        healthy = mock.Mock(status_code=200)
+        healthy.json.return_value = {"healthy": True}
+        self.service.unhealthy_since = datetime.now() - timedelta(seconds=30)
+        self.service.consecutive_failures = 4
+        with mock.patch.object(self.hm.requests, "get", return_value=healthy):
+            self.assertTrue(self.service.check_health())
+        self.assertIsNone(self.service.unhealthy_since)
+        self.assertEqual(self.service.consecutive_failures, 0)
+
+        sick = mock.Mock(status_code=503)
+        sick.json.return_value = {"healthy": False, "api_healthy": False, "led_healthy": False}
+        with mock.patch.object(self.hm.requests, "get", return_value=sick):
+            self.assertFalse(self.service.check_health())
+        self.assertEqual(self.service.consecutive_failures, 1)
+
+        with mock.patch.object(self.hm.requests, "get", side_effect=OSError("down")):
+            self.assertFalse(self.service.check_health())
+        self.assertEqual(self.service.consecutive_failures, 2)
+
+        ready = mock.Mock(status_code=503)
+        with (
+            mock.patch.object(self.hm.requests, "get", return_value=ready),
+            mock.patch.object(self.hm.time, "sleep"),
+        ):
+            self.assertTrue(self.service.wait_for_display_service(max_wait=1, check_interval=1))
+        with (
+            mock.patch.object(
+                self.hm.requests, "get", side_effect=self.hm.requests.exceptions.ConnectionError
+            ),
+            mock.patch.object(self.hm.time, "sleep"),
+        ):
+            self.assertFalse(self.service.wait_for_display_service(max_wait=1, check_interval=1))
+
+    def test_should_reboot_quiet_hours_and_thresholds(self):
+        self.assertFalse(self.service.should_reboot())
+        with mock.patch.object(self.hm, "is_mbta_quiet_hours", return_value=True):
+            self.service.unhealthy_since = datetime.now() - timedelta(minutes=30)
+            self.service.consecutive_failures = 100
+            self.assertFalse(self.service.should_reboot())
+        with mock.patch.object(self.hm, "is_mbta_quiet_hours", return_value=False):
+            self.service.consecutive_failures = 0
+            self.service.unhealthy_since = datetime.now() - timedelta(minutes=6)
+            self.assertTrue(self.service.should_reboot())
+            self.service.unhealthy_since = datetime.now()
+            self.service.consecutive_failures = 31
+            self.assertTrue(self.service.should_reboot())
 
 
 if __name__ == "__main__":

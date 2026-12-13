@@ -141,7 +141,7 @@ Create a cable with:
 ```bash
 cd ~/mbta_led_controller
 source venv/bin/activate
-sudo -E venv/bin/python tests/red_test.py
+sudo -E venv/bin/python scripts/red_test.py
 ```
 
 All LEDs should turn red. Press Ctrl+C to exit.

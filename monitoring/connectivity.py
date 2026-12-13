@@ -19,10 +19,8 @@ subprocess calls); everything happens inside the functions.
 import logging
 import subprocess
 import time
-from typing import Optional
 
 import requests
-
 from config.constants import (
     GATEWAY_PING_COUNT,
     GATEWAY_PING_TIMEOUT_SECONDS,
@@ -61,7 +59,7 @@ def internet_reachable() -> bool:
     return False
 
 
-def parse_default_gateway(route_output: str) -> Optional[str]:
+def parse_default_gateway(route_output: str) -> str | None:
     """Extract the gateway IP from `ip route show default` output.
 
     Example line: ``default via 192.168.1.1 dev wlan0 proto dhcp metric 600``.
@@ -76,12 +74,13 @@ def parse_default_gateway(route_output: str) -> Optional[str]:
     return None
 
 
-def default_gateway() -> Optional[str]:
+def default_gateway() -> str | None:
     """Return the IPv4 default gateway on the Wi-Fi interface, or None."""
     try:
         result = subprocess.run(
             ["ip", "-4", "route", "show", "default", "dev", WIFI_IFACE],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         if result.returncode != 0:
@@ -92,7 +91,7 @@ def default_gateway() -> Optional[str]:
         return None
 
 
-def gateway_reachable() -> Optional[bool]:
+def gateway_reachable() -> bool | None:
     """Ping the default gateway on the Wi-Fi interface.
 
     Returns:
@@ -107,10 +106,18 @@ def gateway_reachable() -> Optional[bool]:
         if gateway is None:
             return False
         result = subprocess.run(
-            ["ping", "-c", str(GATEWAY_PING_COUNT),
-             "-W", str(GATEWAY_PING_TIMEOUT_SECONDS), gateway],
-            capture_output=True, text=True,
-            timeout=GATEWAY_PING_COUNT * GATEWAY_PING_TIMEOUT_SECONDS + NETWORK_REQUEST_TIMEOUT_SECONDS,
+            [
+                "ping",
+                "-c",
+                str(GATEWAY_PING_COUNT),
+                "-W",
+                str(GATEWAY_PING_TIMEOUT_SECONDS),
+                gateway,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=GATEWAY_PING_COUNT * GATEWAY_PING_TIMEOUT_SECONDS
+            + NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         return result.returncode == 0
     except FileNotFoundError:
@@ -120,7 +127,7 @@ def gateway_reachable() -> Optional[bool]:
         return None
 
 
-def parse_active_connection_name(nmcli_output: str) -> Optional[str]:
+def parse_active_connection_name(nmcli_output: str) -> str | None:
     """Pick the NetworkManager connection NAME active on WIFI_IFACE.
 
     Expects the output of ``nmcli -t -f NAME,DEVICE connection show --active``.
@@ -146,7 +153,7 @@ def parse_active_connection_name(nmcli_output: str) -> Optional[str]:
 HELPER_AP_CONNECTION_NAME = "Hotspot"
 
 
-def parse_wireless_mode(nmcli_output: str) -> Optional[str]:
+def parse_wireless_mode(nmcli_output: str) -> str | None:
     """Parse the value of `802-11-wireless.mode` (infrastructure, ap, adhoc).
 
     Accepts both the bare value and the ``802-11-wireless.mode:ap`` form,
@@ -173,7 +180,8 @@ def connection_is_ap(connection_name: str) -> bool:
     try:
         result = subprocess.run(
             ["nmcli", "-t", "-f", "802-11-wireless.mode", "connection", "show", connection_name],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         if result.returncode != 0:
@@ -206,7 +214,8 @@ def helper_portal_running() -> bool:
     try:
         result = subprocess.run(
             ["systemctl", "is-active", WIFI_HELPER_UNIT],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         return result.stdout.strip() in ("activating", "active")
@@ -231,14 +240,16 @@ def bounce_wifi() -> bool:
     try:
         subprocess.run(
             ["nmcli", "device", "disconnect", WIFI_IFACE],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         time.sleep(1)
         for _ in range(2):
             conn = subprocess.run(
                 ["nmcli", "device", "connect", WIFI_IFACE],
-                capture_output=True, text=True,
+                capture_output=True,
+                text=True,
                 timeout=NETWORK_REQUEST_TIMEOUT_SECONDS * 4,
             )
             if conn.returncode == 0:
@@ -261,19 +272,21 @@ def enable_wifi_autoconnect() -> None:
     try:
         subprocess.run(
             ["nmcli", "device", "set", WIFI_IFACE, "autoconnect", "yes"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
     except Exception as e:
         logger.debug("Could not re-enable autoconnect on %s: %s", WIFI_IFACE, e)
 
 
-def active_wifi_connection_name() -> Optional[str]:
+def active_wifi_connection_name() -> str | None:
     """Return the active NetworkManager connection NAME on wlan0, or None."""
     try:
         result = subprocess.run(
             ["nmcli", "-t", "-f", "NAME,DEVICE", "connection", "show", "--active"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         if result.returncode != 0:

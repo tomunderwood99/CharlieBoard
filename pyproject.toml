@@ -1,0 +1,83 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mbta_led_controller"
+version = "0.1.0"
+description = "LED display of live MBTA vehicle positions for a Raspberry Pi."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "Flask>=2.0.0",
+    "requests>=2.25.0",
+    "sseclient>=0.0.27",
+    "python-dotenv>=0.19.0",
+]
+
+[project.optional-dependencies]
+# GPIO and the LED driver. Laptops and CI install the base package plus the dev extra.
+# `board` is the PyPI package of that name. Blinka also provides a board module;
+# Phase 5 checks on a Pi whether this pin shadows Adafruit's board.
+pi = [
+    "rpi-ws281x>=4.3.0",
+    "adafruit-blinka>=6.0.0",
+    "adafruit-circuitpython-neopixel>=6.0.0",
+    "board>=1.0",
+    "RPi.GPIO",
+    "gpiod",
+]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+
+[project.scripts]
+charlieboard = "cli.main:main"
+
+[tool.setuptools.packages.find]
+include = [
+    "config*",
+    "display*",
+    "cli*",
+    "main*",
+    "runtime*",
+    "web_interface*",
+    "monitoring*",
+]
+exclude = ["tests*", "scripts*", "docs*", "deployment*", "hardware*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = [
+    "config",
+    "display",
+    "cli",
+    "main",
+    "runtime",
+    "web_interface",
+    "monitoring",
+    "tests",
+    "scripts",
+]
+extend-exclude = ["hardware", ".venv", "venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+# These modules insert the repo root on sys.path before importing the project,
+# so the imports cannot sit at the top of the file.
+[tool.ruff.lint.per-file-ignores]
+"main/mbta_stream.py" = ["E402"]
+"monitoring/health_monitor.py" = ["E402"]
+"runtime/startup.py" = ["E402"]
+"runtime/status_check.py" = ["E402"]
+"web_interface/app.py" = ["E402"]
+"scripts/keepalive_test.py" = ["E402"]
+"scripts/speed_from_position_test.py" = ["E402"]

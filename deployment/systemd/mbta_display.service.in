@@ -2,20 +2,24 @@
 Description=CharlieBoard LED display
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+OnFailure=mbta_reboot_guard.service
 
 [Service]
 Type=simple
-# Run as root for GPIO access
+# Root is required for GPIO 18 through /dev/mem.
 User=root
 Group=root
-# Paths are filled in at install time. The placeholders stay in git.
 WorkingDirectory=@PROJECT_DIR@
 Environment=PYTHONUNBUFFERED=1
 Environment=PROJECT_ROOT=@PROJECT_DIR@
 Environment=VENV_PATH=@VENV_PATH@
-ExecStart=@VENV_PATH@/bin/python @PROJECT_DIR@/runtime/startup.py
+ExecStart=@VENV_PATH@/bin/python @PROJECT_DIR@/stream/mbta_stream.py
 Restart=always
 RestartSec=5
+NotifyAccess=all
+WatchdogSec=30
 
 [Install]
 WantedBy=multi-user.target

@@ -1,7 +1,7 @@
 """Tell the display process (stream/mbta_stream.py) that settings were saved.
 
-The web interface and the display run as two separate processes (see
-runtime/startup.py), so the web app cannot call into the display directly.
+The web interface and the display run as two separate processes, so the web
+app cannot call into the display directly.
 Instead the display writes its PID to a file and the web app sends it SIGUSR1
 after saving. The display reacts by refreshing the board from the API and
 restarting its stream (see MBTAStream._on_settings_signal).

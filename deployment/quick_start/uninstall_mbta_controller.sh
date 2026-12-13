@@ -4,7 +4,8 @@
 # CharlieBoard - Uninstall Script
 #
 # Reverses what setup_mbta_controller.sh installed:
-#   - systemd services/timer (mbta_display, mbta_monitor, daily_reboot)
+#   - systemd services/timer (mbta_display, mbta_web, mbta_monitor, daily_reboot)
+#   - the charlieboard service user, sudoers drop-in, and polkit rule
 #   - /etc/profile.d/charlieboard.sh (charlieboard on PATH)
 #   - a legacy /etc/profile.d/mbta_led_controller.sh, if an older install left one
 #   - legacy aliases in ~/.bashrc
@@ -139,7 +140,7 @@ echo ""
 
 # --- systemd services -------------------------------------------------------
 log_info "Stopping and removing systemd services..."
-for unit in mbta_display.service mbta_monitor.service daily_reboot.timer daily_reboot.service; do
+for unit in mbta_display.service mbta_web.service mbta_monitor.service mbta_reboot_guard.service daily_reboot.timer daily_reboot.service; do
     systemctl stop "$unit" 2>/dev/null || true
     systemctl disable "$unit" 2>/dev/null || true
     rm -f "/etc/systemd/system/$unit"
@@ -149,6 +150,15 @@ if [ "$REMOVE_WIFI_HELPER" = true ]; then
     systemctl disable --now wifi_configurator.service 2>/dev/null || true
     rm -f /etc/systemd/system/wifi_configurator.service
     log_success "wifi_configurator.service removed (helper repo and its packages left in place)"
+fi
+
+rm -f /etc/sudoers.d/charlieboard
+rm -f /etc/polkit-1/rules.d/49-charlieboard.rules
+if id -u charlieboard >/dev/null 2>&1; then
+    userdel charlieboard 2>/dev/null || true
+fi
+if getent group charlieboard >/dev/null; then
+    groupdel charlieboard 2>/dev/null || true
 fi
 
 systemctl daemon-reload

@@ -146,10 +146,8 @@ class TestCliCommands(unittest.TestCase):
             self.assertEqual(cmd_set_brightness(self.manager, "bright"), 1)
         self.assertIn("Invalid brightness", error.getvalue())
 
-    def test_set_route_restarts_services(self):
-        with patch("cli.settings_cmd.restart_display_services", return_value=True) as restart:
-            self.assertEqual(cmd_set_route(self.manager, "Blue"), 0)
-        restart.assert_called_once()
+    def test_set_route_saves_without_restarting_services(self):
+        self.assertEqual(cmd_set_route(self.manager, "Blue"), 0)
         self.assertEqual(self.manager.load_settings()["route"], "Blue")
 
     def test_main_parses_show_set_and_reboot(self):

@@ -415,7 +415,7 @@ class SystemHealthService:
                         continue
                     logger.warning("System unhealthy, initiating reboot...")
                     self._record_reboot()
-                    subprocess.run(["sudo", "shutdown", "-r", "now"])
+                    subprocess.run(["sudo", "-n", "shutdown", "-r", "now"])
                     break
 
                 # Reboots are deferred in MBTA quiet hours, so a dead link

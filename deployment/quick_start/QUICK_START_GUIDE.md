@@ -28,8 +28,7 @@ This skips the PCB design files and stays in effect across later `git pull`s. To
 ### Step 2: Run Setup Script
 
 ```bash
-chmod +x deployment/quick_start/setup_mbta_controller.sh
-sudo ./deployment/quick_start/setup_mbta_controller.sh
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
 ### Step 3: Answer Prompts
@@ -82,6 +81,7 @@ Boot
          └─ no association  → AP at 192.168.4.1, blocks until user reboots
      └─ network-online.target
          ├─ mbta_display.service
+         ├─ mbta_web.service
          └─ mbta_monitor.service
 ```
 
@@ -92,8 +92,8 @@ When the AP is up, connect to it from a phone (most devices auto-launch the capt
 The setup script asks interactively (default **No** — just press Enter to skip). To skip the prompt entirely in either direction:
 
 ```bash
-sudo ./deployment/quick_start/setup_mbta_controller.sh --with-wifi-helper
-sudo ./deployment/quick_start/setup_mbta_controller.sh --no-wifi-helper
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh --with-wifi-helper
+sudo bash ./deployment/quick_start/setup_mbta_controller.sh --no-wifi-helper
 ```
 
 Additional flags forwarded to the helper's own `setup.sh`:
@@ -239,8 +239,10 @@ sudo ./deployment/quick_start/uninstall_mbta_controller.sh --remove-config --rem
 - Flask, requests, sseclient, rpi-ws281x, adafruit-blinka, adafruit-circuitpython-neopixel
 
 ### Systemd Services
-- `mbta_display.service` - Main display and web interface
-- `mbta_monitor.service` - Health monitoring (auto-restarts main service)
+- `mbta_display.service` - LED display, running as root
+- `mbta_web.service` - Web interface, running as the `charlieboard` user
+- `mbta_monitor.service` - Health monitoring, running as the `charlieboard` user
+- `mbta_reboot_guard.service` - Reboots after repeated service failures, up to the automatic-reboot limit
 - `daily_reboot.timer` - Daily 3 AM reboot for stability
 - `wifi_configurator.service` *(optional, only with `--with-wifi-helper`)* - Captive-portal WiFi setup at boot
 

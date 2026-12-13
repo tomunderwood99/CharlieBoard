@@ -1,0 +1,10 @@
+[Unit]
+Description=CharlieBoard reboot guard
+# Started by OnFailure when a CharlieBoard service hits its start limit.
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@VENV_PATH@/bin/python @PROJECT_DIR@/runtime/reboot_guard.py

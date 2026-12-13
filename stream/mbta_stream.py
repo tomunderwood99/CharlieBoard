@@ -53,6 +53,9 @@ from display.modes.speed_mode import SpeedMode
 from display.modes.vehicle_mode import VehicleMode
 from monitoring.metrics import SystemMetrics
 from monitoring.network_monitor import NetworkMonitor
+from runtime.sd_notify import watchdog
+from runtime.settings_watch import watch_settings_file
+from runtime.startup import reset_reboot_count
 
 from stream.mbta_api import fetch_route_vehicles
 
@@ -643,6 +646,54 @@ class MBTAStream:
             raise _SettingsChanged()
         self._reload_pending = True
 
+    def _current_settings_mtime(self):
+        try:
+            return os.path.getmtime(self.settings_manager.env_file)
+        except OSError:
+            return None
+
+    def _request_settings_reload(self) -> None:
+        """Apply a save now, including while the stream read is blocked.
+
+        The web app cannot signal this process after the privilege split.
+        The stream can signal itself, which uses the same interrupt path
+        the website used when it was allowed to send SIGUSR1.
+        """
+        self._reload_pending = True
+        if RELOAD_SIGNAL is not None:
+            try:
+                os.kill(os.getpid(), RELOAD_SIGNAL)
+                return
+            except OSError:
+                logger.debug("Could not interrupt the stream for a settings save")
+        session = self._session
+        if session is not None:
+            try:
+                session.close()
+            except Exception:
+                logger.debug("Could not close the stream session after a settings save")
+
+    def _watch_settings_file(self) -> None:
+        """Notice a settings save as soon as the file is written.
+
+        The web app runs unprivileged and cannot signal this root process.
+        A change to `.env` asks this process to apply the save immediately.
+        """
+        for _change in watch_settings_file(self.settings_manager.env_file):
+            self._settings_mtime = self._current_settings_mtime()
+            self._request_settings_reload()
+
+    def _watchdog_loop(self) -> None:
+        """Pet the systemd watchdog, and clear the reboot count after a stable run."""
+        started = time.monotonic()
+        cleared = False
+        while True:
+            watchdog()
+            if not cleared and time.monotonic() - started >= 120:
+                reset_reboot_count()
+                cleared = True
+            time.sleep(10)
+
     def run(self) -> None:
         """Run the MBTA stream and display updates."""
         # Settings-changed signalling from the web interface (see
@@ -656,6 +707,10 @@ class MBTAStream:
 
         # Initialize display with current state once at startup
         self.initialize_state()
+        self._session = None
+        self._settings_mtime = self._current_settings_mtime()
+        threading.Thread(target=self._watch_settings_file, daemon=True).start()
+        threading.Thread(target=self._watchdog_loop, daemon=True).start()
 
         health_thread = threading.Thread(target=self._monitor_and_maintain, daemon=True)
         health_thread.start()
@@ -691,6 +746,7 @@ class MBTAStream:
                 # Using a session with chunk_size helps ensure proper buffering of large events
                 # (reset events can be 30KB+ and were getting truncated)
                 session = requests.Session()
+                self._session = session
                 # Use larger chunk size to better handle large reset events
                 messages = sseclient.SSEClient(
                     url,
@@ -737,23 +793,33 @@ class MBTAStream:
                 break
 
             except requests.exceptions.RequestException as e:
+                if self._reload_pending:
+                    continue
                 logger.error(f"Network error in stream: {e}")
                 self.led_controller.set_network_status("reconnecting")
                 time.sleep(STREAM_ERROR_RETRY_WAIT_SECONDS)
                 continue
 
             except Exception as e:
+                if self._reload_pending:
+                    continue
                 logger.error(f"Error in stream: {e}")
                 time.sleep(STREAM_ERROR_RETRY_WAIT_SECONDS)
                 continue
 
             finally:
                 self._streaming = False
+                self._session = None
                 # Clean up streaming resources
                 if messages:
                     del messages
                 if session:
                     session.close()
+                # The watcher closed the session so this read would end.
+                # Apply the save here, then reconnect if the route changed.
+                if self._reload_pending:
+                    self._reload_pending = False
+                    self._apply_settings_change()
 
         # Clean up
         self.network_monitor.cleanup()

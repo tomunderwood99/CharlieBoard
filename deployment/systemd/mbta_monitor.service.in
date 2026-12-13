@@ -1,13 +1,15 @@
 [Unit]
 Description=CharlieBoard health monitor
-After=network-online.target mbta_display.service
+After=network-online.target mbta_display.service mbta_web.service
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+OnFailure=mbta_reboot_guard.service
 
 [Service]
 Type=simple
-User=root
-Group=root
-# Paths are filled in at install time. The placeholders stay in git.
+User=charlieboard
+Group=charlieboard
 WorkingDirectory=@PROJECT_DIR@
 Environment=PROJECT_ROOT=@PROJECT_DIR@
 Environment=VENV_PATH=@VENV_PATH@
@@ -16,6 +18,8 @@ ExecStartPre=/bin/sleep 15
 ExecStart=@VENV_PATH@/bin/python -u @PROJECT_DIR@/monitoring/health_monitor.py
 Restart=always
 RestartSec=10
+ProtectSystem=strict
+ReadWritePaths=@PROJECT_DIR@
 # Logs go directly to logs/system_health.log via Python's RotatingFileHandler
 # stdout/stderr captured by journalctl if needed: journalctl -u mbta_monitor
 

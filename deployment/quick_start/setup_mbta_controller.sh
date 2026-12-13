@@ -165,13 +165,19 @@ cleanup_on_error() {
         if [ "$INSTALLED_SERVICES" = true ]; then
             log_info "Stopping and removing systemd services..."
             systemctl stop mbta_display.service 2>/dev/null || true
+            systemctl stop mbta_web.service 2>/dev/null || true
             systemctl stop mbta_monitor.service 2>/dev/null || true
             systemctl stop daily_reboot.timer 2>/dev/null || true
             systemctl disable mbta_display.service 2>/dev/null || true
+            systemctl disable mbta_web.service 2>/dev/null || true
             systemctl disable mbta_monitor.service 2>/dev/null || true
             systemctl disable daily_reboot.timer 2>/dev/null || true
             rm -f /etc/systemd/system/mbta_display.service
+            rm -f /etc/systemd/system/mbta_web.service
             rm -f /etc/systemd/system/mbta_monitor.service
+            rm -f /etc/systemd/system/mbta_reboot_guard.service
+            rm -f /etc/sudoers.d/charlieboard
+            rm -f /etc/polkit-1/rules.d/49-charlieboard.rules
             rm -f /etc/systemd/system/daily_reboot.service
             rm -f /etc/systemd/system/daily_reboot.timer
             systemctl daemon-reload
@@ -590,8 +596,29 @@ DEBUGGER=[]
 SAVE_ERROR_DATA=false
 EOF
 
-chown "$ACTUAL_USER:$ACTUAL_USER" "$ENV_FILE"
-chmod 600 "$ENV_FILE"
+if ! getent group charlieboard >/dev/null; then
+    groupadd --system charlieboard
+fi
+if ! id -u charlieboard >/dev/null 2>&1; then
+    useradd --system --gid charlieboard --home-dir "$PROJECT_DIR" --shell /usr/sbin/nologin charlieboard
+fi
+usermod -aG charlieboard "$ACTUAL_USER"
+if ! command -v setfacl >/dev/null 2>&1; then
+    apt-get install -y acl
+fi
+
+chown charlieboard:charlieboard "$ENV_FILE"
+chmod 660 "$ENV_FILE"
+# The service user must be able to enter the project even when the home
+# directory is private to the login user.
+grant_path="$PROJECT_DIR"
+while [ "$grant_path" != "/" ]; do
+    setfacl -m "u:charlieboard:x" "$grant_path"
+    grant_path="$(dirname "$grant_path")"
+done
+setfacl -R -m "u:charlieboard:rX" "$PROJECT_DIR"
+setfacl -m "u:charlieboard:rwx" "$PROJECT_DIR"
+setfacl -m "u:${ACTUAL_USER}:rw" "$ENV_FILE"
 CREATED_ENV_FILE=true
 log_success "Configuration file created"
 
@@ -615,8 +642,23 @@ pathlib.Path(dest).write_text(text)
 }
 
 render_unit deployment/systemd/mbta_display.service.in /etc/systemd/system/mbta_display.service
+render_unit deployment/systemd/mbta_web.service.in /etc/systemd/system/mbta_web.service
 render_unit deployment/systemd/mbta_monitor.service.in /etc/systemd/system/mbta_monitor.service
+render_unit deployment/systemd/mbta_reboot_guard.service.in /etc/systemd/system/mbta_reboot_guard.service
 render_unit deployment/systemd/daily_reboot.service.in /etc/systemd/system/daily_reboot.service
+
+install -d -m 755 /etc/sudoers.d
+cat > /etc/sudoers.d/charlieboard <<EOF
+# The login user may restart only the CharlieBoard units, and still enters a password.
+$ACTUAL_USER ALL=(root) /usr/bin/systemctl restart mbta_display.service, /bin/systemctl restart mbta_display.service, /usr/bin/systemctl restart mbta_web.service, /bin/systemctl restart mbta_web.service, /usr/bin/systemctl restart mbta_monitor.service, /bin/systemctl restart mbta_monitor.service
+# The service user may reboot without a password. A service cannot answer a prompt.
+charlieboard ALL=(root) NOPASSWD: /usr/sbin/shutdown -r now, /sbin/shutdown -r now
+EOF
+chmod 440 /etc/sudoers.d/charlieboard
+visudo -cf /etc/sudoers.d/charlieboard
+
+install -d -m 755 /etc/polkit-1/rules.d
+install -m 644 deployment/polkit/49-charlieboard.rules /etc/polkit-1/rules.d/49-charlieboard.rules
 
 log_success "Service files written"
 
@@ -626,7 +668,16 @@ log_success "Service files written"
 
 log_info "Creating log directories..."
 mkdir -p "$PROJECT_DIR/logs"
-chown -R "$ACTUAL_USER:$ACTUAL_USER" "$PROJECT_DIR/logs"
+chown -R charlieboard:charlieboard "$PROJECT_DIR/logs"
+chmod -R g+rwX "$PROJECT_DIR/logs"
+if command -v setfacl >/dev/null 2>&1; then
+    setfacl -R -m "u:charlieboard:rwX" "$PROJECT_DIR/logs"
+    setfacl -d -m "u:charlieboard:rwX" "$PROJECT_DIR/logs"
+    setfacl -R -m "g:charlieboard:rwX" "$PROJECT_DIR/logs"
+    setfacl -d -m "g:charlieboard:rwX" "$PROJECT_DIR/logs"
+    setfacl -R -m "u:${ACTUAL_USER}:rwX" "$PROJECT_DIR/logs"
+    setfacl -d -m "u:${ACTUAL_USER}:rwX" "$PROJECT_DIR/logs"
+fi
 log_success "Log directories created"
 
 ###############################################################################
@@ -645,6 +696,7 @@ log_success "Systemd daemon reloaded"
 
 log_info "Enabling services to start on boot..."
 systemctl enable mbta_display.service
+systemctl enable mbta_web.service
 systemctl enable mbta_monitor.service
 systemctl enable daily_reboot.timer  # Enable timer, not the service directly
 INSTALLED_SERVICES=true
@@ -821,6 +873,7 @@ echo -e "${BLUE}Next Steps:${NC}"
 echo ""
 echo "  1. Start the services now (or reboot to start automatically):"
 echo -e "     ${YELLOW}sudo systemctl start mbta_display.service${NC}"
+echo -e "     ${YELLOW}sudo systemctl start mbta_web.service${NC}"
 echo -e "     ${YELLOW}sudo systemctl start mbta_monitor.service${NC}"
 echo ""
 echo "  2. Check service status:"
@@ -889,6 +942,12 @@ if [ "$start_now" = "y" ] || [ "$start_now" = "Y" ]; then
     else
         log_success "mbta_display.service started"
     fi
+
+    if systemctl start mbta_web.service 2>&1 | tee -a /tmp/service_start.log | grep -iE "(failed|error)" >&2; then
+        log_error "Failed to start mbta_web.service"
+    else
+        log_success "mbta_web.service started"
+    fi
     
     sleep 2
     
@@ -916,6 +975,7 @@ else
     echo ""
     log_info "Services not started. Start them manually when ready:"
     echo "  sudo systemctl start mbta_display.service"
+    echo "  sudo systemctl start mbta_web.service"
     echo "  sudo systemctl start mbta_monitor.service"
 fi
 

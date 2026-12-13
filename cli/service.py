@@ -5,17 +5,19 @@ import subprocess
 import sys
 
 _DISPLAY_SERVICE = "mbta_display.service"
+_WEB_SERVICE = "mbta_web.service"
 _MONITOR_SERVICE = "mbta_monitor.service"
 
 
 def restart_display_services() -> bool:
-    """Restart display and monitor services (used by `charlieboard reboot`).
+    """Restart display, web, and monitor services (used by `charlieboard reboot`).
 
     Returns:
-        True if both services restarted successfully, False otherwise
+        True if the services restarted successfully, False otherwise
     """
     commands = [
         ["systemctl", "restart", _DISPLAY_SERVICE],
+        ["systemctl", "restart", _WEB_SERVICE],
         ["systemctl", "restart", _MONITOR_SERVICE],
     ]
     # A normal user cannot restart system services. sudo asks for the password
@@ -40,8 +42,9 @@ def restart_display_services() -> bool:
                     file=sys.stderr,
                 )
                 print(
-                    "Route was saved. Restart manually with: "
+                    "Restart manually with: "
                     "sudo systemctl restart mbta_display.service "
+                    "&& sudo systemctl restart mbta_web.service "
                     "&& sudo systemctl restart mbta_monitor.service",
                     file=sys.stderr,
                 )

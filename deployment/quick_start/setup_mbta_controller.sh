@@ -841,7 +841,7 @@ echo -e "     ${YELLOW}charlieboard show${NC}  ${BLUE}# on PATH after login; or 
 echo -e "     ${YELLOW}charlieboard set power on${NC}"
 echo ""
 echo "  7. Restart display services (if needed):"
-echo -e "     ${YELLOW}sudo charlieboard reboot${NC}"
+echo -e "     ${YELLOW}charlieboard reboot${NC}  ${BLUE}# asks for the sudo password${NC}"
 echo ""
 echo -e "     ${BLUE}Tip:${NC} charlieboard is on PATH automatically in new login sessions"
 echo ""

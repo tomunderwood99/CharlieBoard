@@ -295,7 +295,7 @@ The installer puts `charlieboard` on PATH. Use:
 
 ```bash
 charlieboard status        # System health and metrics
-sudo charlieboard reboot   # Restart display + monitor services
+charlieboard reboot   # Restart display + monitor services; asks for the sudo password
 ```
 
 ## Step 16: Access Web Interface

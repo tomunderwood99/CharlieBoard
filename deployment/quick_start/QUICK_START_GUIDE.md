@@ -146,7 +146,7 @@ See the helper's [README](https://github.com/tomunderwood99/headless_wifi_helper
 ```bash
 charlieboard show       # On PATH after login (setup adds /etc/profile.d/charlieboard.sh)
 charlieboard status     # System health and metrics
-sudo charlieboard reboot  # Restart services
+charlieboard reboot     # Restart services; asks for the sudo password
 ```
 
 ### Terminal settings (no web UI)
@@ -159,7 +159,7 @@ charlieboard set power on
 charlieboard set mode occupancy
 charlieboard set bedtime --start 23:00 --end 06:30
 charlieboard set color max_occupancy 255,128,0
-sudo charlieboard set route Orange    # restarts display services
+charlieboard set route Orange    # restarts display services; asks for the sudo password
 ```
 
 See [CLI reference](../../docs/cli.md) for color names and details.

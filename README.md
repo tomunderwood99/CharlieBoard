@@ -14,10 +14,11 @@ An open-source LED display system for the MBTA that runs on Raspberry Pi Zero 2W
 ## Quick Start
 
 **Prerequisites:** 
-- Raspberry Pi Zero 2W with Debian Trixie 64-bit Lite
+- Raspberry Pi Zero 2W with
+  - Debian Trixie 64-bit Lite
+  - WiFi (configured during pi setup)
+  - SSH enabled (RPI Connect recommended)
 - WS2812B LED strip or custom PCB
-- WiFi (configured during pi setup)
-- SSH enabled (RPI Connect recommended)
 - [MBTA API key](https://api-v3.mbta.com/)
 
 For hardware assembly instructions, see the [Hardware Assembly Guide](docs/hardware_assembly_guide.md).
@@ -29,6 +30,8 @@ sudo apt update && sudo apt install -y git python3-pip
 
 cd ~
 git clone --filter=blob:none --sparse https://github.com/tomunderwood99/CharlieBoard.git
+
+# Sparse checkout is used to exclude the 'hardware/' directory, containing KiCAD/PCB design files from the clone. If you need the files, do a traditional clone or run: 'git spares-checkout disable'
 
 cd CharlieBoard
 git sparse-checkout set --no-cone '/*' '!hardware'
@@ -43,11 +46,9 @@ chmod +x deployment/quick_start/setup_mbta_controller.sh
 sudo ./deployment/quick_start/setup_mbta_controller.sh
 ```
 
-The setup script will prompt for your MBTA API key and various setting inputs. After completion, access the web interface at `http://your-hostname.local:8000` on your local network. Settings can be changed from the web interface or from the command line using the `charlieboard` command. See the [CLI reference](docs/cli.md) for details.
+Follow the prompts to finish setting up your data stream. Settings can be changed using the web interface, accessable at `http://your-hostname.local:8000` on your local network. A reverse proxy can be set up to access the portal at 'hostname.local' - see the [nginx reverse proxy setup guide](docs/nginx_reverse_proxy_setup.md) for details. 
 
-**Optional enhancement:** Set up a reverse proxy to access the web interface at `http://hostname.local` without the port number. See the [nginx reverse proxy setup guide](docs/nginx_reverse_proxy_setup.md).
-
-**Note:** The sparse-checkout excludes the `hardware/` directory (PCB design files) to speed up cloning. This setting persists across future `git pull` operations. If you need the hardware files, run: `git sparse-checkout disable`
+Alternatively, settings can be modified using the command line `charlieboard`. See the [CLI reference](docs/cli.md) for details.
 
 ## Features
 
@@ -59,17 +60,19 @@ The setup script will prompt for your MBTA API key and various setting inputs. A
 
 ## Architecture
 
-`runtime/startup.py` starts two processes: the web app and `main/mbta_stream.py`. The stream reads MBTA vehicle events and hands each one to `ModeManager`, which picks a display mode and sends colors to `LEDController`. Settings live in `.env`. The display reloads them when that file's modification time changes. Health is a shared `logs/metrics.json` file: the display writes it, and the website reads it.
+`runtime/startup.py` starts two processes: the web app and `main/mbta_stream.py`. The stream reads MBTA vehicle events and hands each one to `ModeManager`, which picks a display mode and sends colors to `LEDController`. Those two run inside the stream process. The web app and the `charlieboard` command read and write `.env`. The stream only reads that file. After a save, the web app signals the stream so the board updates immediately. If the signal does not land, the stream still reloads `.env` when the file's modification time changes. The stream writes `logs/metrics.json`, and the website reads it.
 
 ```mermaid
 flowchart LR
   startup[startup.py] --> web[web_app]
   startup --> stream[mbta_stream]
+  web <--> envFile[".env"]
+  envFile --> stream
+  web -.->|signal| stream
   stream --> modes[ModeManager]
   modes --> leds[LEDController]
-  envFile[".env"] --> stream
   stream --> metrics[metrics.json]
-  web --> metrics
+  metrics --> web
 ```
 
 Station names and LED indexes have to stay in agreement. `tests/test_station_maps.py` checks that every selectable route has both maps, that LED-map names exist in the stop-id map, and that the two directions together fill the strip.
@@ -91,20 +94,6 @@ python -m pytest -q
 
 Tests pass a `FakePixels` strip into `LEDController`. Importing the controller does not load `board` or `neopixel`. A Raspberry Pi install uses `pip install -e ".[pi]"` instead, which is what `requirements.txt` points at.
 
-## Hardware
-
-| Component | Notes |
-|-----------|-------|
-| Raspberry Pi Zero 2W | Main controller |
-| WS2812B LEDs | Custom PCB (\~\$120 for 5) or LED strips (\~\$20) |
-| 5V 4A Power Supply | Powers Pi and LEDs |
-| MicroSD Card (16GB+) | For OS and software |
-| Display Enclosure | Picture frame or custom case |
-
-**Total Cost**: $50–180 depending on LED choice
-
-Complete PCB design files (Gerber + KiCad) are available in `hardware/PCB Production/`. See the [Bill of Materials](docs/bill_of_materials.md) for detailed pricing and sourcing.
-
 ## Documentation
 
 | Guide | Description |
@@ -112,6 +101,7 @@ Complete PCB design files (Gerber + KiCad) are available in `hardware/PCB Produc
 | [Quick Start Guide](deployment/quick_start/QUICK_START_GUIDE.md) | Step-by-step setup walkthrough |
 | [Terminal CLI](docs/cli.md) | Change settings from SSH without the web UI |
 | [Complete Setup Guide](docs/complete_setup_guide.md) | Detailed manual configuration |
+| [Hardware Introduction](docs/hardware_introduction.md) | The two builds, wiring choices, and PixelBonnet |
 | [Bill of Materials](docs/bill_of_materials.md) | Hardware pricing and sourcing |
 | [Hardware Assembly](docs/hardware_assembly_guide.md) | PCB assembly instructions |
 | [Operations & Troubleshooting](docs/operations_and_troubleshooting.md) | Maintenance and problem solving |
@@ -144,7 +134,7 @@ Third-party materials bundled under `hardware/` may carry their own licenses (se
 Copyright © 2025 Thomas Underwood
 
 <details>
-<summary>Disclaimers & Attributions</summary>
+<summary>Disclaimers & Data Attributions</summary>
 
 ### AI Assistance
 This project was developed with the assistance of AI coding tools. All code has been reviewed, tested, and validated on actual hardware.

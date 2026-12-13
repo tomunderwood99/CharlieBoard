@@ -18,13 +18,12 @@ Get your MBTA LED display running in under 10 minutes with the automated setup s
 ```bash
 sudo apt update && sudo apt install -y git python3-pip
 cd ~
-git clone https://github.com/tomunderwood99/CharlieBoard.git
+git clone --filter=blob:none --sparse https://github.com/tomunderwood99/CharlieBoard.git
 cd CharlieBoard
-
-# Optional: Remove hardware folder to save space
-rm -rf hardware/
-echo "hardware/" >> .git/info/exclude
+git sparse-checkout set --no-cone '/*' '!hardware'
 ```
+
+This skips the PCB design files and stays in effect across later `git pull`s. To download them, run `git sparse-checkout disable`.
 
 ### Step 2: Run Setup Script
 

@@ -70,13 +70,12 @@ Python 3.10+ is required (`timedatectl` and `systemctl` are expected on Raspberr
 
 ```bash
 cd ~
-git clone https://github.com/tomunderwood99/CharlieBoard.git
+git clone --filter=blob:none --sparse https://github.com/tomunderwood99/CharlieBoard.git
 cd CharlieBoard
-
-# Optional: Remove hardware folder to save space
-rm -rf hardware/
-echo "hardware/" >> .git/info/exclude
+git sparse-checkout set --no-cone '/*' '!hardware'
 ```
+
+This skips the PCB design files and stays in effect across later `git pull`s. To download them, run `git sparse-checkout disable`.
 
 The installer expects to be run from the directory that contains `runtime/startup.py` and `pyproject.toml` (repository root).
 

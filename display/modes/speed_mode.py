@@ -10,12 +10,17 @@ from .color_utils import interpolate_color
 class SpeedMode(DisplayModeBase):
     """Display mode that shows vehicle speeds using color intensity."""
 
-    def __init__(self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict):
+    def __init__(
+        self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict
+    ) -> None:
         """Initialize the speed mode."""
         super().__init__(led_count, station_maps, station_id_map, settings)
         route = settings.get("route", "Red")
         self.max_speed = line_max_speed_mph(route)  # Maximum expected speed in mph
+        self._load_colors(settings)
 
+    def _load_colors(self, settings: dict) -> None:
+        """Read the speed colors, falling back to the defaults."""
         # Get color settings with defaults from DEFAULT_SETTINGS
         self.min_speed_color = settings.get("min_speed_color", DEFAULT_SETTINGS["min_speed_color"])
         self.max_speed_color = settings.get("max_speed_color", DEFAULT_SETTINGS["max_speed_color"])
@@ -61,14 +66,4 @@ class SpeedMode(DisplayModeBase):
 
         route = new_settings.get("route", "Red")
         self.max_speed = line_max_speed_mph(route)
-
-        # Update color settings with new values from DEFAULT_SETTINGS
-        self.min_speed_color = new_settings.get(
-            "min_speed_color", DEFAULT_SETTINGS["min_speed_color"]
-        )
-        self.max_speed_color = new_settings.get(
-            "max_speed_color", DEFAULT_SETTINGS["max_speed_color"]
-        )
-        self.null_speed_color = new_settings.get(
-            "null_speed_color", DEFAULT_SETTINGS["null_speed_color"]
-        )
+        self._load_colors(new_settings)

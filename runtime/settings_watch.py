@@ -11,6 +11,7 @@ import os
 import select
 import struct
 import time
+from collections.abc import Iterator
 
 IN_MODIFY = 0x00000002
 IN_CLOSE_WRITE = 0x00000008
@@ -52,7 +53,7 @@ def settings_events_name_file(data: bytes, filename: str) -> bool:
 class SettingsWatcher:
     """Block until the settings file changes."""
 
-    def __init__(self, env_file: str):
+    def __init__(self, env_file: str) -> None:
         self.env_file = os.path.abspath(env_file)
         self.filename = os.path.basename(self.env_file)
         self._fd = None
@@ -100,7 +101,7 @@ class SettingsWatcher:
             return
 
 
-def watch_settings_file(env_file: str):
+def watch_settings_file(env_file: str) -> Iterator[None]:
     """Yield each time the settings file changes."""
     watcher = SettingsWatcher(env_file)
     while True:

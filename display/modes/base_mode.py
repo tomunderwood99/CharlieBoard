@@ -11,7 +11,9 @@ class DisplayModeBase(ABC):
     Each mode is responsible for processing vehicle data and determining LED colors.
     """
 
-    def __init__(self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict):
+    def __init__(
+        self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict
+    ) -> None:
         """Initialize the display mode.
 
         Args:

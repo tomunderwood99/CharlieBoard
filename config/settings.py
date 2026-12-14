@@ -65,7 +65,7 @@ CLI_PRESERVE_KEYS = ["show_debugger_options", "save_error_data"]
 class SettingsManager:
     """Manages loading and saving of display settings."""
 
-    def __init__(self, env_file: str = ".env"):
+    def __init__(self, env_file: str = ".env") -> None:
         """Initialize the settings manager.
 
         Args:
@@ -129,7 +129,7 @@ class SettingsManager:
             load_dotenv(self.env_file, override=True)
 
             # Helper function to get environment variable with default
-            def get_env(key: str, default: Any, cast_type: type = str):
+            def get_env(key: str, default: Any, cast_type: type = str) -> Any:
                 value = os.getenv(key)
                 if value is None:
                     return default
@@ -236,7 +236,7 @@ class SettingsManager:
                         os.chown(backup_file, -1, env_stat.st_gid)
                     except OSError as exc:
                         logger.debug("Could not copy .env backup group: %s", exc)
-        except Exception as e:
+        except OSError as e:
             logger.warning(f"Failed to create .env backup: {e}")
 
     def _log_env_problem_once(self, message: str) -> None:
@@ -399,7 +399,7 @@ class SettingsManager:
             self._env_problem_logged = False
             return settings
 
-        except Exception as e:
+        except OSError as e:
             self._log_env_problem_once(f"Error checking settings: {e}")
             return None
 

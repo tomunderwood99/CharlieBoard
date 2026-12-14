@@ -17,7 +17,9 @@ from .base_mode import DisplayModeBase
 class RainbowMode(DisplayModeBase):
     """Display mode that shows an animated rainbow pattern."""
 
-    def __init__(self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict):
+    def __init__(
+        self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict
+    ) -> None:
         """Initialize the rainbow mode."""
         super().__init__(led_count, station_maps, station_id_map, settings)
         self.rainbow_position = 0
@@ -95,12 +97,5 @@ class RainbowMode(DisplayModeBase):
         Rainbow mode doesn't track individual vehicles.
         """
         pass
-
-    def update_settings(self, new_settings: dict[str, Any]) -> None:
-        """Update the mode's settings.
-
-        Args:
-            new_settings: Dictionary containing new settings
-        """
-        self.settings = new_settings
         # Rainbow mode doesn't need to reprocess vehicles since it uses animation
+        # and the base update_settings only stores the new settings.

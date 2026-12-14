@@ -10,10 +10,15 @@ from .color_utils import interpolate_color
 class OccupancyMode(DisplayModeBase):
     """Display mode that shows vehicle occupancy levels."""
 
-    def __init__(self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict):
+    def __init__(
+        self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict
+    ) -> None:
         """Initialize the occupancy mode."""
         super().__init__(led_count, station_maps, station_id_map, settings)
+        self._load_colors(settings)
 
+    def _load_colors(self, settings: dict) -> None:
+        """Read the occupancy colors, falling back to the defaults."""
         # Get color settings with defaults from DEFAULT_SETTINGS
         self.min_occupancy_color = settings.get(
             "min_occupancy_color", DEFAULT_SETTINGS["min_occupancy_color"]
@@ -69,14 +74,4 @@ class OccupancyMode(DisplayModeBase):
             new_settings: Dictionary containing new settings
         """
         self.settings = new_settings
-
-        # Update color settings with new values from DEFAULT_SETTINGS
-        self.min_occupancy_color = new_settings.get(
-            "min_occupancy_color", DEFAULT_SETTINGS["min_occupancy_color"]
-        )
-        self.max_occupancy_color = new_settings.get(
-            "max_occupancy_color", DEFAULT_SETTINGS["max_occupancy_color"]
-        )
-        self.null_occupancy_color = new_settings.get(
-            "null_occupancy_color", DEFAULT_SETTINGS["null_occupancy_color"]
-        )
+        self._load_colors(new_settings)

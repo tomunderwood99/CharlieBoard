@@ -41,7 +41,7 @@ class ModeManager:
         station_id_map: dict,
         settings: dict,
         metrics=None,
-    ):
+    ) -> None:
         """Initialize the mode manager.
 
         Args:
@@ -187,7 +187,7 @@ class ModeManager:
                 mode.tick()
                 self.led_controller.update_display(mode.get_led_colors(), mode.get_color_key())
         except Exception as e:
-            logger.error(f"Error in animation frame: {e}")
+            logger.error(f"Error in animation frame: {e}", exc_info=True)
         finally:
             self._busy -= 1
 

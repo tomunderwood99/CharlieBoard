@@ -54,7 +54,7 @@ def internet_reachable() -> bool:
             resp = requests.get(url, timeout=NETWORK_REQUEST_TIMEOUT_SECONDS)
             if 200 <= resp.status_code < 400:
                 return True
-        except Exception:
+        except (requests.exceptions.RequestException, OSError):
             continue
     return False
 
@@ -86,7 +86,7 @@ def default_gateway() -> str | None:
         if result.returncode != 0:
             return None
         return parse_default_gateway(result.stdout)
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         logger.debug("Could not determine default gateway: %s", e)
         return None
 
@@ -122,7 +122,7 @@ def gateway_reachable() -> bool | None:
         return result.returncode == 0
     except FileNotFoundError:
         return None
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         logger.debug("Gateway ping failed: %s", e)
         return None
 
@@ -187,7 +187,7 @@ def connection_is_ap(connection_name: str) -> bool:
         if result.returncode != 0:
             return False
         return parse_wireless_mode(result.stdout) == "ap"
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         logger.debug("Could not read Wi-Fi mode for %s: %s", connection_name, e)
         return False
 
@@ -219,7 +219,7 @@ def helper_portal_running() -> bool:
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         return result.stdout.strip() in ("activating", "active")
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         logger.debug("Could not query %s state: %s", WIFI_HELPER_UNIT, e)
         return False
 
@@ -257,7 +257,7 @@ def bounce_wifi() -> bool:
             logger.warning("nmcli device connect %s failed: %s", WIFI_IFACE, conn.stderr.strip())
             time.sleep(2)
         return False
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         logger.warning("Wi-Fi bounce raised %s: %s", type(e).__name__, e)
         return False
     finally:
@@ -276,7 +276,7 @@ def enable_wifi_autoconnect() -> None:
             text=True,
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         logger.debug("Could not re-enable autoconnect on %s: %s", WIFI_IFACE, e)
 
 
@@ -294,6 +294,6 @@ def active_wifi_connection_name() -> str | None:
         return parse_active_connection_name(result.stdout)
     except FileNotFoundError:
         return None
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError) as e:
         logger.debug("nmcli connection lookup failed: %s", e)
         return None

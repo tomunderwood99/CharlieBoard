@@ -81,7 +81,7 @@ logger = logging.getLogger(__name__)
 class SystemHealthService:
     """Service to monitor system health and perform maintenance."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the system health service."""
         self.health_url = f"http://localhost:{WEB_SERVER_PORT}/health"
         self.last_reboot = datetime.now()
@@ -139,7 +139,7 @@ class SystemHealthService:
             return False
 
         except Exception as e:
-            logger.error(f"Health check failed: {e}")
+            logger.error(f"Health check failed: {e}", exc_info=True)
             self.consecutive_failures += 1
             return False
 
@@ -331,7 +331,7 @@ class SystemHealthService:
             return [float(t) for t in data]
         except FileNotFoundError:
             return []
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, TypeError, ValueError) as e:
             logger.warning("Could not read reboot history (%s); treating as empty.", e)
             return []
 
@@ -429,7 +429,7 @@ class SystemHealthService:
                 logger.info("System health service stopped by user")
                 break
             except Exception as e:
-                logger.error(f"Error in system health service: {e}")
+                logger.error(f"Error in system health service: {e}", exc_info=True)
                 time.sleep(HEALTH_MONITOR_ERROR_SLEEP_SECONDS)  # Wait longer on error
 
 

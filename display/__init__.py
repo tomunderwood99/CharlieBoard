@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 __all__ = ["LEDController", "ModeManager"]
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> type:
     if name == "LEDController":
         from .controller.led_controller import LEDController
 

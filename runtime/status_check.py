@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 
 
-def get_project_root():
+def get_project_root() -> str:
     """Get the project root directory based on this script's location."""
     # This script is in runtime/status_check.py, so go up one level to get project root
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -32,10 +32,11 @@ from config.constants import (
     METRICS_FILE_MAX_AGE_SECONDS,
     STATUS_DISPLAY_WIDTH,
 )
+from config.settings import SettingsManager
 from monitoring.system_utils import format_uptime
 
 
-def get_system_status():
+def get_system_status() -> dict:
     """Get current system status from metrics file directly."""
     try:
         project_root = get_project_root()
@@ -74,13 +75,13 @@ def get_system_status():
                 )
 
                 # Read display mode
-                with open(env_file) as f:
-                    for line in f:
-                        line = line.strip()
-                        if line.startswith("DISPLAY_MODE="):
-                            current_mode = line.split("=", 1)[1].strip("\"'")
-                            break
-            except Exception:
+                with open(env_file):
+                    pass
+                settings = SettingsManager(env_file).load_settings()
+                mode = settings.get("display_mode")
+                if mode:
+                    current_mode = str(mode)
+            except OSError:
                 pass
 
         return {
@@ -111,7 +112,7 @@ def get_system_status():
         }
 
 
-def print_status():
+def print_status() -> None:
     """Print the complete status information."""
     print()
 
@@ -206,7 +207,7 @@ def print_status():
             led_timestamp = datetime.fromisoformat(status["last_led_update"].replace("Z", "+00:00"))
             formatted_led_time = led_timestamp.strftime("%Y-%m-%d %H:%M:%S")
             print(f"🔄 Last LED Update: {formatted_led_time}")
-        except Exception:
+        except (ValueError, TypeError, AttributeError):
             # Fallback to original format if parsing fails
             print(f"🔄 Last LED Update: {status['last_led_update']}")
 
@@ -221,21 +222,21 @@ def print_status():
                 status["session_start_time"].replace("Z", "+00:00")
             )
             print(f"🔄 Session Started: {session_start.strftime('%Y-%m-%d %H:%M:%S')}")
-        except Exception:
+        except (ValueError, TypeError, AttributeError):
             pass
 
     if status.get("first_start_time") != "unknown":
         try:
             first_start = datetime.fromisoformat(status["first_start_time"].replace("Z", "+00:00"))
             print(f"🚀 First Deployed: {first_start.strftime('%Y-%m-%d %H:%M:%S')}")
-        except Exception:
+        except (ValueError, TypeError, AttributeError):
             pass
 
     print()
     print("=" * STATUS_DISPLAY_WIDTH)
 
 
-def main():
+def main() -> None:
     """Main function."""
     try:
         print_status()

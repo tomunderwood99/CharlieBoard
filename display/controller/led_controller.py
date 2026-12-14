@@ -1,4 +1,6 @@
+import functools
 import logging
+import threading
 
 from config.bedtime import BedtimeManager
 from config.constants import (
@@ -14,7 +16,18 @@ from config.constants import (
 logger = logging.getLogger(__name__)
 
 
-def create_pixels(total_leds: int, brightness: float):
+def _locked(method):
+    """Serialize LED writes across the stream thread, health thread, and timer."""
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return wrapper
+
+
+def create_pixels(total_leds: int, brightness: float) -> object:
     """Build the physical NeoPixel strip.
 
     Hardware libraries are imported here so LEDController can be constructed
@@ -45,7 +58,7 @@ class LEDController:
         bedtime_end: str = "06:00",
         metrics=None,
         pixels=None,
-    ):
+    ) -> None:
         """Initialize the LED controller.
 
         Args:
@@ -66,6 +79,9 @@ class LEDController:
         self._last_color_key = [LED_OFF] * self.color_key_count
         self._network_status = "connected"
         self.metrics = metrics
+        # One LED method calls another, and a signal handler can run on the
+        # same thread, so the lock has to allow the owner to enter again.
+        self._lock = threading.RLock()
 
         # Initialize bedtime manager
         self.bedtime_manager = BedtimeManager(bedtime_start, bedtime_end)
@@ -95,6 +111,7 @@ class LEDController:
 
         return True
 
+    @_locked
     def update_display(
         self, colors: list[tuple[int, int, int]], color_key: list[tuple[int, int, int]]
     ) -> None:
@@ -136,6 +153,7 @@ class LEDController:
         if self.metrics:
             self.metrics.record_led_update()
 
+    @_locked
     def _show_network_status(self) -> None:
         """Display network status using LEDs."""
         if self._network_status == "disconnected":
@@ -151,6 +169,7 @@ class LEDController:
         if self.metrics:
             self.metrics.record_led_update()
 
+    @_locked
     def set_network_status(self, status: str) -> None:
         """Update network status and display.
 
@@ -175,6 +194,7 @@ class LEDController:
         scaled = user_brightness * BRIGHTNESS_MULTIPLIER
         return max(BRIGHTNESS_MIN, min(BRIGHTNESS_MAX, scaled))
 
+    @_locked
     def set_brightness(self, brightness: float) -> None:
         """Set the brightness of the LED strip.
 
@@ -188,6 +208,7 @@ class LEDController:
             if self.metrics:
                 self.metrics.record_led_update()
 
+    @_locked
     def set_power(self, power_state: str) -> None:
         """Set the user power state of the LED strip.
 
@@ -210,6 +231,7 @@ class LEDController:
                 self.clear_display()
                 # Note: clear_display() already calls record_led_update()
 
+    @_locked
     def update_bedtime(self, bedtime_start: str, bedtime_end: str) -> None:
         """Update bedtime hours.
 
@@ -234,6 +256,7 @@ class LEDController:
                 self.clear_display()
                 # Note: clear_display() already calls record_led_update()
 
+    @_locked
     def clear_display(self) -> None:
         """Turn off all LEDs."""
         self.pixels.fill(LED_OFF)
@@ -243,6 +266,7 @@ class LEDController:
         if self.metrics:
             self.metrics.record_led_update()
 
+    @_locked
     def clear_station_leds(self) -> None:
         """Clear station/train LEDs but keep the color key lit.
 
@@ -268,6 +292,11 @@ class LEDController:
         # Record LED update for health monitoring
         if self.metrics:
             self.metrics.record_led_update()
+
+    @_locked
+    def restore(self) -> None:
+        """Redraw the last frame."""
+        self.update_display(self._last_colors, self._last_color_key)
 
     def cleanup(self) -> None:
         """Clean up resources before shutting down."""

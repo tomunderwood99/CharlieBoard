@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from web_interface.app import app
+from web_interface.app import create_app
 
 
 class _FailingManager:
@@ -20,18 +20,19 @@ class _FailingManager:
         raise AssertionError("force_reload should not run after a failed save")
 
 
+class _Metrics:
+    def get_health_status(self):
+        return {"healthy": True}
+
+    def get_performance_metrics(self):
+        return {}
+
+
 class TestSaveSettingsFailure(unittest.TestCase):
     def test_failed_save_returns_500_and_does_not_signal(self):
-        from web_interface import app as app_module
-
-        original = app_module.settings_manager
-        app_module.settings_manager = _FailingManager()
-        try:
-            client = app.test_client()
-            with patch("web_interface.app.notify_settings_changed") as notify:
-                response = client.post("/save_settings", json={"BRIGHTNESS": 0.5})
-            self.assertEqual(response.status_code, 500)
-            self.assertIn(b"Failed to save settings", response.data)
-            notify.assert_not_called()
-        finally:
-            app_module.settings_manager = original
+        client = create_app(settings_manager=_FailingManager(), metrics=_Metrics()).test_client()
+        with patch("web_interface.app.notify_settings_changed") as notify:
+            response = client.post("/save_settings", json={"BRIGHTNESS": 0.5})
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(b"Failed to save settings", response.data)
+        notify.assert_not_called()

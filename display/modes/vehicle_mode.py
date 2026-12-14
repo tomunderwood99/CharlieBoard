@@ -8,7 +8,9 @@ from .base_mode import DisplayModeBase
 class VehicleMode(DisplayModeBase):
     """Display mode that shows vehicle status (stopped, incoming, in transit)."""
 
-    def __init__(self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict):
+    def __init__(
+        self, led_count: int, station_maps: dict, station_id_map: dict, settings: dict
+    ) -> None:
         """Initialize the vehicle mode.
 
         Args:
@@ -41,11 +43,3 @@ class VehicleMode(DisplayModeBase):
             tuple(self.settings["incoming_color"]),
             tuple(self.settings["transit_color"]),
         ]
-
-    def update_settings(self, new_settings: dict[str, Any]) -> None:
-        """Update the mode's settings.
-
-        Args:
-            new_settings: Dictionary containing new settings
-        """
-        self.settings = new_settings

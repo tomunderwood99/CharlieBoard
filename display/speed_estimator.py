@@ -83,7 +83,7 @@ class SpeedEstimator:
         max_dt: float = SPEED_ESTIMATE_MAX_DT_S,
         ema_alpha: float = SPEED_EMA_ALPHA,
         spike_factor: float = SPEED_SPIKE_FACTOR,
-    ):
+    ) -> None:
         self.min_dt = min_dt
         self.max_dt = max_dt
         self.ema_alpha = ema_alpha

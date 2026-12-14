@@ -25,7 +25,7 @@ def get_memory_usage() -> dict | None:
         percent_used = round((used / total) * 100, 1) if total > 0 else 0
 
         return {"total_mb": total, "used_mb": used, "free_mb": free, "percent_used": percent_used}
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError, IndexError, ValueError) as e:
         logger.debug(f"Failed to get memory usage: {e}")
         return None
 
@@ -40,7 +40,7 @@ def get_cpu_temperature() -> float | None:
         with open("/sys/class/thermal/thermal_zone0/temp") as f:
             temp = float(f.read()) / 1000.0
             return round(temp, 1)
-    except Exception as e:
+    except (OSError, ValueError) as e:
         logger.debug(f"Failed to get CPU temperature: {e}")
         return None
 

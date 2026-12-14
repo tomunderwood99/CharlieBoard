@@ -62,18 +62,17 @@ Maps API station identifiers to human-readable names.
 # config/station_id_maps.py
 
 
-def your_line_map():
-    return {
-        "API_STATION_ID_1": "Station Name",
-        "API_STATION_ID_2": "Station Name",
-        # Multiple IDs can map to same station (platforms, directions)
-        "station_platform_1": "Central Station",
-        "station_platform_2": "Central Station",
-    }
+YOUR_LINE_MAP = {
+    "API_STATION_ID_1": "Station Name",
+    "API_STATION_ID_2": "Station Name",
+    # Multiple IDs can map to same station (platforms, directions)
+    "station_platform_1": "Central Station",
+    "station_platform_2": "Central Station",
+}
 
 
 station_id_maps = {
-    "YourLine": your_line_map,
+    "YourLine": YOUR_LINE_MAP,
 }
 ```
 
@@ -95,27 +94,26 @@ Maps station names to physical LED positions. Each LED-map name has to exist in 
 # config/station_led_maps.py
 
 
-def your_line_led_map():
-    return (
-        # Direction 1 (e.g., outbound)
-        {
-            "Start Station": 0,
-            "Station 2": 1,
-            "Station 3": 2,
-            "End Station": 3,
-        },
-        # Direction 2 (e.g., inbound) - typically reverse order
-        {
-            "End Station": 7,
-            "Station 3": 6,
-            "Station 2": 5,
-            "Start Station": 4,
-        },
-    )
+YOUR_LINE_LED_MAP = (
+    # Direction 1 (e.g., outbound)
+    {
+        "Start Station": 0,
+        "Station 2": 1,
+        "Station 3": 2,
+        "End Station": 3,
+    },
+    # Direction 2 (e.g., inbound) - typically reverse order
+    {
+        "End Station": 7,
+        "Station 3": 6,
+        "Station 2": 5,
+        "Start Station": 4,
+    },
+)
 
 
 station_led_maps = {
-    "YourLine": your_line_led_map,
+    "YourLine": YOUR_LINE_LED_MAP,
 }
 ```
 
@@ -206,8 +204,8 @@ from config.station_led_maps import station_led_maps
 
 
 def validate(line):
-    id_map = station_id_maps[line]()
-    outbound, inbound = station_led_maps[line]()
+    id_map = station_id_maps[line]
+    outbound, inbound = station_led_maps[line]
 
     id_stations = set(id_map.values())
     led_stations = set(outbound.keys())

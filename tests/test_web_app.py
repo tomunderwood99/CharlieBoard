@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import patch
 
-from web_interface.app import app
+from web_interface.app import create_app
 
 
 class _Metrics:
@@ -50,27 +50,21 @@ class _Settings:
 
 class TestWebApp(unittest.TestCase):
     def setUp(self):
-        from web_interface import app as app_module
-
-        self.module = app_module
-        self.original_metrics = app_module.metrics
-        self.original_settings = app_module.settings_manager
-        self.client = app.test_client()
-
-    def tearDown(self):
-        self.module.metrics = self.original_metrics
-        self.module.settings_manager = self.original_settings
+        self.metrics = _Metrics()
+        self.settings = _Settings()
+        self.app = create_app(settings_manager=self.settings, metrics=self.metrics)
+        self.client = self.app.test_client()
 
     def test_health_status_codes(self):
-        self.module.metrics = _Metrics()
         self.assertEqual(self.client.get("/health").status_code, 200)
-        self.module.metrics = _Metrics(health={"healthy": False})
-        self.assertEqual(self.client.get("/health").status_code, 503)
-        self.module.metrics = _Metrics(explode=True)
-        self.assertEqual(self.client.get("/health").status_code, 500)
+        unhealthy = create_app(
+            settings_manager=_Settings(), metrics=_Metrics(health={"healthy": False})
+        )
+        self.assertEqual(unhealthy.test_client().get("/health").status_code, 503)
+        exploding = create_app(settings_manager=_Settings(), metrics=_Metrics(explode=True))
+        self.assertEqual(exploding.test_client().get("/health").status_code, 500)
 
     def test_metrics_and_system_status(self):
-        self.module.metrics = _Metrics()
         metrics = self.client.get("/metrics")
         status = self.client.get("/system_status")
         self.assertEqual(metrics.status_code, 200)
@@ -79,26 +73,24 @@ class TestWebApp(unittest.TestCase):
         self.assertIn(b"overall_healthy", status.data)
 
     def test_get_settings_masks_the_api_key(self):
-        self.module.settings_manager = _Settings()
         response = self.client.get("/get_settings")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["MBTA_API_KEY"], "********")
 
     def test_save_preserves_a_masked_or_short_key(self):
-        manager = _Settings()
-        self.module.settings_manager = manager
         with patch("web_interface.app.notify_settings_changed"):
             masked = self.client.post("/save_settings", json={"MBTA_API_KEY": "********"})
             self.assertEqual(masked.status_code, 200)
-            self.assertEqual(manager.saved["mbta_api_key"], "k" * 40)
+            self.assertEqual(self.settings.saved["mbta_api_key"], "k" * 40)
 
             short = self.client.post("/save_settings", json={"MBTA_API_KEY": "abc"})
             self.assertEqual(short.status_code, 200)
-            self.assertEqual(manager.saved["mbta_api_key"], "k" * 40)
+            self.assertEqual(self.settings.saved["mbta_api_key"], "k" * 40)
 
     def test_save_failure_returns_500(self):
-        self.module.settings_manager = _Settings(save_ok=False)
+        manager = _Settings(save_ok=False)
+        client = create_app(settings_manager=manager, metrics=_Metrics()).test_client()
         with patch("web_interface.app.notify_settings_changed") as notify:
-            response = self.client.post("/save_settings", json={"BRIGHTNESS": 0.5})
+            response = client.post("/save_settings", json={"BRIGHTNESS": 0.5})
         self.assertEqual(response.status_code, 500)
         notify.assert_not_called()

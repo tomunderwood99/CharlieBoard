@@ -50,7 +50,7 @@ def is_mbta_quiet_hours(now: datetime | None = None) -> bool:
 class BedtimeManager:
     """Manages display bedtime functionality."""
 
-    def __init__(self, bedtime_start: str = "22:00", bedtime_end: str = "06:00"):
+    def __init__(self, bedtime_start: str = "22:00", bedtime_end: str = "06:00") -> None:
         """Initialize the bedtime manager.
 
         Args:

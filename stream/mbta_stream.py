@@ -91,7 +91,7 @@ class _SettingsChanged(BaseException):
 class MBTAStream:
     """Handles MBTA data streaming and display coordination."""
 
-    def __init__(self, line: str = None):
+    def __init__(self, line: str = None) -> None:
         """Initialize the MBTA stream handler.
 
         Args:
@@ -137,9 +137,9 @@ class MBTAStream:
         except MissingRouteMapsError as exc:
             logger.error("%s", exc)
             raise
-        self.outbound_map, self.inbound_map = station_led_maps[self.line]()
+        self.outbound_map, self.inbound_map = station_led_maps[self.line]
         self.station_maps = {"outbound": self.outbound_map, "inbound": self.inbound_map}
-        self.station_id_map = station_id_maps[self.line]()
+        self.station_id_map = station_id_maps[self.line]
 
         # Calculate LED strip size
         self.train_leds = max(
@@ -241,7 +241,7 @@ class MBTAStream:
                 )
                 # Ensure preview is safe for JSON serialization
                 data_preview = data_preview.encode("utf-8", errors="replace").decode("utf-8")
-            except Exception:
+            except (UnicodeError, AttributeError, TypeError):
                 data_preview = "[Data preview unavailable - contains problematic characters]"
 
             error_metadata = {
@@ -263,7 +263,7 @@ class MBTAStream:
                 f.write(raw_data)
 
             return filepath
-        except Exception as save_error:
+        except (OSError, TypeError, ValueError) as save_error:
             logger.error(f"Failed to save error data: {save_error}")
             return None
 
@@ -291,7 +291,7 @@ class MBTAStream:
             if cleaned_count > 0:
                 logger.info(f"Cleaned up {cleaned_count} old error data files")
 
-        except Exception as cleanup_error:
+        except OSError as cleanup_error:
             logger.warning(f"Error during error file cleanup: {cleanup_error}")
 
     def _process_single_vehicle(
@@ -347,169 +347,188 @@ class MBTAStream:
         except requests.exceptions.RequestException as e:
             logger.error(f"Error getting initial state: {e}")
 
-    def handle_event(self, event) -> None:
-        """Handle different types of SSE events with robust error handling."""
+    def _parse_event(self, event):
+        """Parse one SSE event, or return None when it should be skipped."""
         # Skip events with no data or invalid event types
         if not event or not hasattr(event, "event") or not hasattr(event, "data"):
             logger.warning("Received invalid event object, skipping")
-            return
+            return None
 
         event_type = event.event
         if not event_type:
             logger.warning("Received event with no event type, skipping")
-            return
+            return None
 
         # Handle empty data
         if not event.data or event.data.strip() == "":
             logger.debug(f"Received empty event (type: '{event_type}')")
             # Note: True keep-alive comment lines (": keep-alive") are not exposed by sseclient
             # This is an event with no data. record_stream_activity() already counted it.
+            return None
+
+        data = json.loads(event.data)
+
+        # Validate that data is not None and has expected structure
+        if data is None:
+            logger.warning(f"Received null data for event type '{event_type}', skipping")
+            return None
+
+        # Record successful data reception from SSE stream after successful JSON parsing
+        self.metrics.record_stream_activity()
+        return event_type, data
+
+    def _handle_reset(self, data, raw_event_data: str) -> None:
+        """Replace the board from one reset event."""
+        # Clear display and process all vehicles
+        if self.mode_manager.current_mode:
+            self.mode_manager.current_mode.clear_display()
+
+        # Handle empty or missing data in reset events
+        if not data:
+            logger.debug("Reset event has no data, display cleared")
             return
 
-        try:
-            # Attempt to parse JSON with better error handling
-            data = json.loads(event.data)
+        # Ensure data is a list for reset events
+        if not isinstance(data, list):
+            logger.warning(f"Reset event data is not a list (type: {type(data)}), skipping")
+            return
 
-            # Validate that data is not None and has expected structure
-            if data is None:
-                logger.warning(f"Received null data for event type '{event_type}', skipping")
-                return
+        # Process all vehicles in the reset event
+        vehicles_processed = sum(
+            1
+            for vehicle in data
+            if isinstance(vehicle, dict)
+            and vehicle.get("type") == "vehicle"
+            and self._process_single_vehicle(vehicle, "reset", raw_event_data)
+        )
 
-            # Record successful data reception from SSE stream after successful JSON parsing
-            self.metrics.record_stream_activity()
+        if vehicles_processed > 0:
+            self.metrics.record_vehicle_update("multiple", "reset")
 
-            if event_type == "reset":
-                # Clear display and process all vehicles
-                if self.mode_manager.current_mode:
-                    self.mode_manager.current_mode.clear_display()
+    def _handle_upsert(self, event_type: str, data, raw_event_data: str) -> None:
+        """Apply one add or update event."""
+        if not isinstance(data, dict):
+            logger.warning(
+                f"{event_type.capitalize()} event data is not a dict (type: {type(data)}), skipping"
+            )
+            return
 
-                # Handle empty or missing data in reset events
-                if not data:
-                    logger.debug("Reset event has no data, display cleared")
-                    return
+        # Only process vehicle data, skip stop data
+        if data.get("type") != "vehicle":
+            kind = data.get("type", "unknown")
+            logger.debug(f"Skipping non-vehicle {event_type} event: {kind} data")
+            return
 
-                # Ensure data is a list for reset events
-                if not isinstance(data, list):
-                    logger.warning(f"Reset event data is not a list (type: {type(data)}), skipping")
-                    return
+        if self._process_single_vehicle(data, event_type, raw_event_data):
+            self.metrics.record_vehicle_update(data.get("id", "unknown"), event_type)
 
-                # Process all vehicles in the reset event
-                vehicles_processed = sum(
-                    1
-                    for vehicle in data
-                    if isinstance(vehicle, dict)
-                    and vehicle.get("type") == "vehicle"
-                    and self._process_single_vehicle(vehicle, "reset", event.data)
-                )
+    def _handle_remove(self, data, raw_event_data: str) -> None:
+        """Apply one remove event."""
+        if not isinstance(data, dict):
+            logger.warning(f"Remove event data is not a dict (type: {type(data)}), skipping")
+            return
 
-                if vehicles_processed > 0:
-                    self.metrics.record_vehicle_update("multiple", "reset")
+        # Remove events can contain stop data or vehicle data
+        if data.get("type") == "vehicle":
+            if self._process_single_vehicle(data, "remove", raw_event_data):
+                self.metrics.record_vehicle_update(data.get("id", "unknown"), "remove")
+        elif data.get("type") == "stop":
+            logger.debug(f"Received stop removal event for stop {data.get('id', 'unknown')}")
+        else:
+            logger.debug(f"Skipping unknown remove event type: {data.get('type', 'unknown')}")
 
-            elif event_type in ["add", "update"]:
-                if not isinstance(data, dict):
-                    logger.warning(
-                        f"{event_type.capitalize()} event data is not a dict "
-                        f"(type: {type(data)}), skipping"
-                    )
-                    return
+    def _record_error(self, counter: str, category: str, event, event_type, error) -> bool:
+        """Count one event error and log it without repeating a burst.
 
-                # Only process vehicle data, skip stop data
-                if data.get("type") != "vehicle":
-                    kind = data.get("type", "unknown")
-                    logger.debug(f"Skipping non-vehicle {event_type} event: {kind} data")
-                    return
-
-                if self._process_single_vehicle(data, event_type, event.data):
-                    self.metrics.record_vehicle_update(data.get("id", "unknown"), event_type)
-
-            elif event_type == "remove":
-                if not isinstance(data, dict):
-                    logger.warning(
-                        f"Remove event data is not a dict (type: {type(data)}), skipping"
-                    )
-                    return
-
-                # Remove events can contain stop data or vehicle data
-                if data.get("type") == "vehicle":
-                    if self._process_single_vehicle(data, "remove", event.data):
-                        self.metrics.record_vehicle_update(data.get("id", "unknown"), "remove")
-                elif data.get("type") == "stop":
-                    logger.debug(
-                        f"Received stop removal event for stop {data.get('id', 'unknown')}"
-                    )
-                else:
-                    logger.debug(
-                        f"Skipping unknown remove event type: {data.get('type', 'unknown')}"
-                    )
-            else:
-                logger.debug(f"Received unknown event type: '{event_type}', skipping")
-
-        except json.JSONDecodeError as e:
+        Returns True when the caller should stop, which happens after a
+        truncated reset falls back to the REST API.
+        """
+        if counter == "json":
             self.consecutive_json_errors += 1
-            current_time = time.time()
+            consecutive = self.consecutive_json_errors
+        else:
+            self.consecutive_data_errors += 1
+            consecutive = self.consecutive_data_errors
+        current_time = time.time()
 
-            # Save the problematic JSON data for debugging
-            saved_file = self.save_error_data(event_type or "unknown", event.data, e, "json_decode")
+        # Save the problematic data for debugging
+        saved_file = None
+        if category == "json_decode":
+            saved_file = self.save_error_data(event_type or "unknown", event.data, error, category)
+        elif hasattr(event, "data") and event.data:
+            saved_file = self.save_error_data(event_type or "unknown", event.data, error, category)
 
-            # For reset events, fall back to REST API since SSE can truncate large payloads
-            if event_type == "reset":
-                logger.info(
-                    f"Reset event JSON truncated ({len(event.data)} chars), "
-                    "falling back to REST API"
-                )
-                self.initialize_state()
-                return  # Skip further error handling since we recovered
+        # For reset events, fall back to REST API since SSE can truncate large payloads
+        if category == "json_decode" and event_type == "reset":
+            logger.info(
+                f"Reset event JSON truncated ({len(event.data)} chars), falling back to REST API"
+            )
+            self.initialize_state()
+            return True  # Skip further error handling since we recovered
 
-            # Only log detailed errors if we haven't exceeded max consecutive errors
-            # or if enough time has passed since the last detailed error log
-            if (
-                self.consecutive_json_errors <= self.max_consecutive_errors
-                or current_time - self.last_error_time > self.error_cooldown
-            ):
+        # Only log detailed errors if we haven't exceeded max consecutive errors
+        # or if enough time has passed since the last detailed error log
+        if (
+            consecutive <= self.max_consecutive_errors
+            or current_time - self.last_error_time > self.error_cooldown
+        ):
+            if category == "json_decode":
                 error_preview = (
                     event.data[:ERROR_LOG_PREVIEW_LENGTH] + "..."
                     if len(event.data) > ERROR_LOG_PREVIEW_LENGTH
                     else event.data
                 )
                 log_message = (
-                    f"JSON decode error for event '{event_type}': {e}. "
+                    f"JSON decode error for event '{event_type}': {error}. "
                     f"Data preview: {error_preview}"
                 )
-                if saved_file:
-                    log_message += f" Raw data saved to: {saved_file}"
-                logger.warning(log_message)
-                self.last_error_time = current_time
-            elif self.consecutive_json_errors == self.max_consecutive_errors + 1:
-                logger.warning(
-                    "Suppressing further JSON decode error logs for "
-                    f"{self.error_cooldown}s to prevent spam"
-                )
+            else:
+                log_message = f"Data structure error for event '{event_type}': {error}"
+            if saved_file:
+                log_message += f" Raw data saved to: {saved_file}"
+            logger.warning(log_message)
+            self.last_error_time = current_time
+        elif consecutive == self.max_consecutive_errors + 1:
+            label = "JSON decode" if category == "json_decode" else "data structure"
+            logger.warning(
+                f"Suppressing further {label} error logs for {self.error_cooldown}s to prevent spam"
+            )
+        return False
+
+    def handle_event(self, event) -> None:
+        """Handle different types of SSE events with robust error handling."""
+        event_type = getattr(event, "event", None)
+        try:
+            parsed = self._parse_event(event)
+            if parsed is None:
+                # Invalid and empty events returned before the processing try,
+                # so they do not reset the consecutive error counters.
+                if (
+                    not event
+                    or not hasattr(event, "event")
+                    or not hasattr(event, "data")
+                    or not event.event
+                    or not event.data
+                    or event.data.strip() == ""
+                ):
+                    return
+            else:
+                event_type, data = parsed
+                if event_type == "reset":
+                    self._handle_reset(data, event.data)
+                elif event_type in ["add", "update"]:
+                    self._handle_upsert(event_type, data, event.data)
+                elif event_type == "remove":
+                    self._handle_remove(data, event.data)
+                else:
+                    logger.debug(f"Received unknown event type: '{event_type}', skipping")
+
+        except json.JSONDecodeError as e:
+            if self._record_error("json", "json_decode", event, event_type, e):
+                return
 
         except AttributeError as e:
-            self.consecutive_data_errors += 1
-            current_time = time.time()
-
-            # Save the problematic data for debugging (if we have access to raw data)
-            saved_file = None
-            if hasattr(event, "data") and event.data:
-                saved_file = self.save_error_data(
-                    event_type or "unknown", event.data, e, "data_structure"
-                )
-
-            if (
-                self.consecutive_data_errors <= self.max_consecutive_errors
-                or current_time - self.last_error_time > self.error_cooldown
-            ):
-                log_message = f"Data structure error for event '{event_type}': {e}"
-                if saved_file:
-                    log_message += f" Raw data saved to: {saved_file}"
-                logger.warning(log_message)
-                self.last_error_time = current_time
-            elif self.consecutive_data_errors == self.max_consecutive_errors + 1:
-                logger.warning(
-                    "Suppressing further data structure error logs for "
-                    f"{self.error_cooldown}s to prevent spam"
-                )
+            self._record_error("data", "data_structure", event, event_type, e)
 
         except Exception as e:
             logger.error(f"Unexpected error processing event '{event_type}': {e}")
@@ -563,9 +582,7 @@ class MBTAStream:
                     if current_display_state:
                         # Coming out of bedtime - restore last state
                         logger.info("Exiting bedtime - restoring display")
-                        self.led_controller.update_display(
-                            self.led_controller._last_colors, self.led_controller._last_color_key
-                        )
+                        self.led_controller.restore()
                     else:
                         # Entering bedtime - clear display
                         logger.info("Entering bedtime - clearing display")
@@ -600,7 +617,7 @@ class MBTAStream:
 
                 time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)  # Check every 30 seconds
             except Exception as e:
-                logger.error(f"Error in _monitor_and_maintain thread: {e}")
+                logger.error(f"Error in _monitor_and_maintain thread: {e}", exc_info=True)
                 time.sleep(HEALTH_CHECK_INTERVAL_SECONDS)
 
     def _apply_settings_change(self) -> bool:
@@ -803,7 +820,7 @@ class MBTAStream:
             except Exception as e:
                 if self._reload_pending:
                     continue
-                logger.error(f"Error in stream: {e}")
+                logger.error(f"Error in stream: {e}", exc_info=True)
                 time.sleep(STREAM_ERROR_RETRY_WAIT_SECONDS)
                 continue
 

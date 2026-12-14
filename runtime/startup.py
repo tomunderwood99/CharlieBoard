@@ -79,7 +79,7 @@ def get_reboot_count() -> int:
             return 0
 
         return data.get("count", 0)
-    except Exception as e:
+    except (OSError, json.JSONDecodeError, ValueError, TypeError, AttributeError) as e:
         logger.warning(f"Failed to read reboot counter: {e}")
         return 0
 
@@ -101,7 +101,7 @@ def increment_reboot_count() -> int:
 
         logger.info(f"Reboot counter incremented to {new_count}/{MAX_REBOOTS}")
         return new_count
-    except Exception as e:
+    except (OSError, TypeError, ValueError) as e:
         logger.error(f"Failed to increment reboot counter: {e}")
         return MAX_REBOOTS + 1  # Return high value to trigger safe mode on error
 
@@ -112,7 +112,7 @@ def reset_reboot_count() -> None:
         if os.path.exists(REBOOT_COUNTER_FILE):
             os.remove(REBOOT_COUNTER_FILE)
             logger.info("Reboot counter reset")
-    except Exception as e:
+    except OSError as e:
         logger.warning(f"Failed to reset reboot counter: {e}")
 
 
@@ -132,7 +132,7 @@ def set_leds_blue_fallback() -> None:
             from config.station_led_maps import station_led_maps
 
             # Get LED count from Red line as default
-            outbound_map, inbound_map = station_led_maps.get("Red", (lambda: ({}, {})))()
+            outbound_map, inbound_map = station_led_maps.get("Red", ({}, {}))
             if outbound_map or inbound_map:
                 led_count = (
                     max(
@@ -225,7 +225,7 @@ def log_detailed_error(name: str, process, error: Exception = None) -> None:
                     f.write(stderr)
 
         logger.error(f"Detailed error log written to {error_log_path}")
-    except Exception as e:
+    except OSError as e:
         logger.error(f"Failed to write detailed error log: {e}")
 
 
@@ -269,7 +269,7 @@ def system_reboot() -> bool:
         return False
 
 
-def start_process(command, name):
+def start_process(command, name) -> subprocess.Popen | None:
     """Start a process and return its subprocess.Popen object."""
     try:
         # Get the directory of the current script and its parent
@@ -297,7 +297,7 @@ def start_process(command, name):
         return None
 
 
-def monitor_output(process, name, quiet_mode=False):
+def monitor_output(process, name, quiet_mode=False) -> None:
     """Monitor a process's output in a non-blocking way."""
     try:
         # Use non-blocking reads with timeout
@@ -366,7 +366,7 @@ def monitor_output(process, name, quiet_mode=False):
         logger.warning(f"Error monitoring {name} output: {e}")
 
 
-def check_process_health(process, name):
+def check_process_health(process, name) -> tuple[bool, str | None]:
     """Check if a process is healthy without blocking."""
     if process.poll() is not None:
         return False, f"Process {name} has stopped (return code: {process.poll()})"
@@ -379,7 +379,7 @@ def check_process_health(process, name):
         return False, f"Process {name} is not responding"
 
 
-def cleanup_processes(processes):
+def cleanup_processes(processes) -> None:
     """Cleanup processes on shutdown."""
     for name, process in processes.items():
         if process and process.poll() is None:  # If process is still running
@@ -393,7 +393,7 @@ def cleanup_processes(processes):
             logger.info(f"Stopped {name}")
 
 
-def main():
+def main() -> None:
     """Main function to start and monitor all processes."""
     processes = {}
     startup_complete = False

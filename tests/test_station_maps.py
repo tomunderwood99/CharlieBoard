@@ -18,16 +18,16 @@ class TestStationMaps(unittest.TestCase):
             self.assertIn(route, station_led_maps, route)
             self.assertIn(route, station_id_maps, route)
             require_route_maps(route)
-            outbound, inbound = station_led_maps[route]()
+            outbound, inbound = station_led_maps[route]
             self.assertIsInstance(outbound, dict)
             self.assertIsInstance(inbound, dict)
-            self.assertIsInstance(station_id_maps[route](), dict)
+            self.assertIsInstance(station_id_maps[route], dict)
 
     def test_led_names_exist_in_id_map(self):
         for route in VALID_ROUTES:
-            outbound, inbound = station_led_maps[route]()
+            outbound, inbound = station_led_maps[route]
             led_names = set(outbound) | set(inbound)
-            id_names = set(station_id_maps[route]().values())
+            id_names = set(station_id_maps[route].values())
             missing = led_names - id_names
             self.assertEqual(
                 missing,
@@ -36,7 +36,7 @@ class TestStationMaps(unittest.TestCase):
             )
 
     def test_orange_uses_massachusetts_avenue(self):
-        outbound, inbound = station_led_maps["Orange"]()
+        outbound, inbound = station_led_maps["Orange"]
         self.assertEqual(outbound["Massachusetts Avenue"], 6)
         self.assertEqual(inbound["Massachusetts Avenue"], 33)
         self.assertNotIn("Massachusetts Ave", outbound)
@@ -75,7 +75,7 @@ class TestUnselectableRoute(unittest.TestCase):
         red_outbound_gap = set(range(17, 34))
         red_inbound_gap = set(range(34, 39))
         for route in sorted(VALID_ROUTES):
-            outbound, inbound = station_led_maps[route]()
+            outbound, inbound = station_led_maps[route]
             sides = {"outbound": list(outbound.values()), "inbound": list(inbound.values())}
             for name, values in sides.items():
                 self.assertEqual(len(values), len(set(values)), f"{route} {name} duplicate")

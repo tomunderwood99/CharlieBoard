@@ -105,7 +105,7 @@ def _network_manager_active() -> bool:
             timeout=NETWORK_REQUEST_TIMEOUT_SECONDS,
         )
         return result.returncode == 0
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         # Missing systemctl, sandbox, etc. — assume non-NM environment.
         return False
 
@@ -119,7 +119,7 @@ class NetworkMonitor:
         on_reconnect: Callable | None = None,
         max_retries: int = NETWORK_MAX_RETRIES,
         check_interval: int = NETWORK_CHECK_INTERVAL_SECONDS,
-    ):
+    ) -> None:
         """Initialize the network monitor.
 
         Args:
@@ -212,7 +212,7 @@ class NetworkMonitor:
             logger.warning("nmcli not found; will retry with `ip link` fallback.")
             self._uses_network_manager = False
             return False
-        except Exception as e:
+        except (OSError, subprocess.SubprocessError) as e:
             logger.warning("nmcli reconnect raised %s: %s", type(e).__name__, e)
             return False
         finally:
@@ -240,7 +240,7 @@ class NetworkMonitor:
             )
             time.sleep(WIFI_INTERFACE_UP_WAIT_SECONDS)
             return True
-        except Exception as e:
+        except (OSError, subprocess.SubprocessError) as e:
             logger.warning("ip-link reconnect raised %s: %s", type(e).__name__, e)
             return False
 

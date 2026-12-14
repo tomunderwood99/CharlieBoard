@@ -22,6 +22,7 @@ from config.constants import (
     UPDATE_TIMES_HISTORY_SIZE,
     VALIDATION_TIMES_HISTORY_SIZE,
 )
+from config.settings import SettingsManager
 
 from .system_utils import get_cpu_temperature, get_memory_usage
 
@@ -31,7 +32,7 @@ logger = logging.getLogger(__name__)
 class SystemMetrics:
     """Tracks system performance metrics and health indicators."""
 
-    def __init__(self, metrics_file: str = "logs/metrics.json", is_writer: bool = False):
+    def __init__(self, metrics_file: str = "logs/metrics.json", is_writer: bool = False) -> None:
         """Initialize the metrics tracker.
 
         Args:
@@ -99,7 +100,7 @@ class SystemMetrics:
             # Calculate boot time
             boot_time = datetime.now() - timedelta(seconds=uptime_seconds)
             return boot_time
-        except Exception as e:
+        except (OSError, ValueError, IndexError) as e:
             logger.warning(f"Could not determine system boot time: {e}")
             return None
 
@@ -137,7 +138,7 @@ class SystemMetrics:
 
             return first_start
 
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, ValueError, TypeError) as e:
             logger.error(f"Failed to load/create first start time: {e}")
             # Return current time as fallback
             return datetime.now()
@@ -255,22 +256,16 @@ class SystemMetrics:
             if not env_file:
                 return "unknown"
 
-            # Read the .env file directly to get current display mode
-            with open(env_file) as f:
-                for line in f:
-                    line = line.strip()
-                    if line.startswith("DISPLAY_MODE="):
-                        # Extract value, removing quotes if present
-                        value = line.split("=", 1)[1].strip()
-                        # Remove surrounding quotes if they exist
-                        if value.startswith('"') and value.endswith('"'):
-                            value = value[1:-1]
-                        elif value.startswith("'") and value.endswith("'"):
-                            value = value[1:-1]
-                        return value.lower()
-
-            return "unknown"
-        except Exception as e:
+            # Confirm the file can be read before SettingsManager falls back
+            # to defaults, so an unreadable file still reports unknown.
+            with open(env_file):
+                pass
+            settings = SettingsManager(env_file).load_settings()
+            mode = settings.get("display_mode")
+            if not mode:
+                return "unknown"
+            return str(mode).lower()
+        except (OSError, ValueError, TypeError) as e:
             logger.debug(f"Could not read display mode from .env: {e}")
             return "unknown"
 
@@ -485,7 +480,7 @@ class SystemMetrics:
                 finally:
                     # Release the lock
                     fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, AttributeError, TypeError) as e:
             logger.error(f"Could not load shared health data: {e}")
             return None
 
@@ -532,7 +527,7 @@ class SystemMetrics:
                     )
 
             except Exception as e:
-                logger.error(f"Failed to save metrics: {e}")
+                logger.error(f"Failed to save metrics: {e}", exc_info=True)
 
             time.sleep(
                 METRICS_SAVE_INTERVAL_SECONDS

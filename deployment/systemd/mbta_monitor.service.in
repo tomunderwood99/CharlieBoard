@@ -18,6 +18,8 @@ ExecStartPre=/bin/sleep 15
 ExecStart=@VENV_PATH@/bin/python -u @PROJECT_DIR@/monitoring/health_monitor.py
 Restart=always
 RestartSec=10
+# NoNewPrivileges stays off. An unhealthy display reboots with
+# sudo -n shutdown, and sudo has to gain root to do that.
 ProtectSystem=strict
 ReadWritePaths=@PROJECT_DIR@
 # Logs go directly to logs/system_health.log via Python's RotatingFileHandler
